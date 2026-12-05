@@ -4,6 +4,6 @@
  "cuda": "12.8",
  "gpu": "NVIDIA L4",
  "data_md5_ok": true,
- "time_utc": "2026-12-05T14:05:48Z",
+ "time_utc": "2026-12-05T17:49:24Z",
  "transformers": "5.20.2"
 }
