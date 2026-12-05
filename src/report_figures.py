@@ -125,11 +125,22 @@ def fig_val_vs_kaggle():
     lim = (0.2, 0.72)
     ax.plot(lim, lim, color=TEXT2, lw=0.8, ls="--")
     ax.text(0.24, 0.215, "val = Kaggle", fontsize=7, color=TEXT2, rotation=40)
+    c2 = [p for p in pts if p[0].startswith("C2_")]  # a tight cluster: one group label, the best one named
+    best_c2 = max(c2, key=lambda p: p[2]) if c2 else None
     for exp_id, v, k, kind in pts:
         masked = "mask" in exp_id and "nomask" not in exp_id
         color, marker = (AQUA, "^") if kind == "estimate" else (ORANGE, "s") if masked else (BLUE, "o")
         ax.scatter(v, k, s=60, color=color, marker=marker, edgecolor="white", lw=1.5, zorder=3)
-        ax.annotate(exp_id.replace("_test", "").replace("_B3_a0.2", ""), (v, k), xytext=(6, -3), textcoords="offset points", fontsize=6, color=TEXT)
+        name = exp_id.replace("_test", "").replace("_B3_a0.2", "")
+        if exp_id.startswith("C2_"):
+            if best_c2 and exp_id == best_c2[0]:
+                ax.annotate(f"best: {name} ({k:.3f})", (v, k), xytext=(-4, 7), textcoords="offset points", fontsize=6, color=TEXT, ha="right")
+            continue
+        ax.annotate(name, (v, k), xytext=(6, -3), textcoords="offset points", fontsize=6, color=TEXT)
+    if c2:
+        anchor = min(c2, key=lambda p: p[1])
+        ax.annotate(f"C2: {len(c2)} review-route settings\n(see c_kaggle_fit.png)", (anchor[1], anchor[2]), xytext=(0.36, 0.655),
+                    fontsize=6, color=TEXT2, arrowprops=dict(arrowstyle="-", color=TEXT2, lw=0.6))
     ax.set_xlim(*lim)
     ax.set_ylim(*lim)
     ax.set_xlabel("Local validation Recall@10")
@@ -243,43 +254,91 @@ def fig_c_fusion():
 
 
 def fig_c_kaggle_fit():
-    """Kaggle - V1 against V2* - V1 for scored fusion submissions, with the least-squares line and unscored variants."""
+    """Kaggle score of each C1/C2 submission against the strength of the review route (V2* - V1), with the
+    predictions the first three points made for the later probes (recorded before those were scored)."""
     p = RESULTS_DIR / "C_kaggle_fit.json"
     if not p.exists():
         return
     fit = json.loads(p.read_text())
-    c2 = json.loads((RESULTS_DIR / "C_B3_summary.json").read_text())["c2"]
-    scored = {pt["exp_id"] for pt in fit["points"]}
-    fig, ax = plt.subplots(figsize=(5.2, 3.8))
-    xs = np.linspace(0, 0.2, 50)
-    ax.plot(xs, fit["a"] + fit["q"] * xs, color=TEXT2, lw=1, ls="--")
-    ax.plot(xs, fit["a"] + xs, color=GRID, lw=1)
-    ax.text(0.185, fit["a"] + 0.185 - 0.016, "slope 1", fontsize=7, color=TEXT2)
-    ax.text(0.005, 0.2, f"dashed: least-squares fit, slope q = {fit['q']:.2f}\n(3 points, 2 parameters: weak evidence)", fontsize=7, color=TEXT2)
-    for pt in fit["points"]:
-        x, y = pt["V2s"] - pt["V1"], pt["kaggle"] - pt["V1"]
-        ax.scatter(x, y, s=50, color=BLUE, edgecolor="white", lw=1.2, zorder=3)
-        ax.annotate(f"{pt['exp_id'].split('_B3_')[1]}: {pt['kaggle']:.3f}", (x, y), xytext=(6, -10), textcoords="offset points", fontsize=7, color=TEXT)
-    for p2 in sorted(RESULTS_DIR.glob("C2_test_B3_*.json")):
-        d = json.loads(p2.read_text())
-        name = d["exp_id"].replace("_test", "")
-        if d["exp_id"] in scored or name not in c2:
+    pts = fit["points"]  # sorted by V2* - V1
+    pre = fit["prereg_fit"]
+    label = lambda e: "C1 (no review route)" if e.startswith("C1") else e.split("_B3_a0.2_")[1].replace("_t", ", τ=").replace("w", "w=")
+    fig, ax = plt.subplots(figsize=(5.6, 3.8))
+    xs = [pt["V2s_minus_V1"] for pt in pts]
+    ks = [pt["kaggle"] for pt in pts]
+    ax.plot(xs, ks, color=BLUE, lw=1.2, zorder=2)
+    ax.scatter(xs, ks, s=50, color=BLUE, edgecolor="white", lw=1.2, zorder=3, label="Kaggle public (observed)")
+    first = True
+    for pt in pts:
+        pr = pre["predictions"].get(pt["exp_id"])
+        if pr is None:
             continue
-        r = c2[name]
-        x = r["V2s"]["recall@10"] - r["V1"]["recall@10"]
-        ax.scatter(x, fit["a"] + fit["q"] * x, s=50, facecolor="white", edgecolor=ORANGE, lw=1.5, zorder=3)
-        ax.annotate(name.split("_B3_")[1] + " (not scored)", (x, fit["a"] + fit["q"] * x), xytext=(6, -3), textcoords="offset points", fontsize=7, color=TEXT2)
-    ax.set_xlabel("V2* - V1 (validation gain minus cost of the review route)")
-    ax.set_ylabel("Kaggle - V1")
-    ax.set_title("Kaggle rewards the review route more than validation predicts\n(filled = scored, hollow = position the fit predicts)", fontsize=8, loc="left", color=TEXT)
+        x = pt["V2s_minus_V1"]
+        ax.plot([x, x], [pr["predicted"], pt["kaggle"]], color=ORANGE, lw=0.8, ls=":", zorder=1)
+        ax.scatter(x, pr["predicted"], s=50, facecolor="white", edgecolor=ORANGE, lw=1.5, zorder=3,
+                   label=f"prediction from the first 3 points (q = {pre['q']:.2f}), made before scoring" if first else None)
+        first = False
+    best = max(pts, key=lambda pt: pt["kaggle"])
+    for pt in pts:
+        off = (10, 4) if pt is best else (-4, -13)  # the best point's hollow prediction sits right above it
+        ax.annotate(f"{label(pt['exp_id'])}: {pt['kaggle']:.3f}", (pt["V2s_minus_V1"], pt["kaggle"]), xytext=off,
+                    textcoords="offset points", fontsize=7, color=TEXT, ha="right" if pt["V2s_minus_V1"] > 0.15 else "left",
+                    fontweight="bold" if pt is best else "normal")
+    ax.set_xlim(-0.01, 0.2)
+    ax.set_ylim(0.64, 0.73)
+    ax.set_xlabel("V2* - V1 on validation (gain minus cost of the review route)")
+    ax.set_ylabel("Kaggle public Recall@10")
+    ax.legend(loc="upper left", fontsize=7, frameon=False)
+    ax.set_title("The review route's Kaggle gain saturates: the linear extrapolation overshoots", fontsize=8, loc="left", color=TEXT)
     fig.savefig(FIG_DIR / "c_kaggle_fit.png")
+    plt.close(fig)
+
+
+def fig_c3():
+    """C3: V1 (cost) vs V2* (gain) Recall@10 of the lexical review route (C2 grid), lexical + dense review route,
+    and the dense review route replacing the lexical one."""
+    p = RESULTS_DIR / "C3_B3_summary.json"
+    if not p.exists():
+        return
+    s = json.loads(p.read_text())
+    c2 = json.loads((RESULTS_DIR / "C_B3_summary.json").read_text())["c2"]
+    t = s["table"]
+    pt = lambda r: (r["V1"]["recall@10"], r["V2s"]["recall@10"])
+    fig, ax = plt.subplots(figsize=(5.6, 4.2))
+    for m in np.arange(0.56, 0.66, 0.02):  # iso-mean lines
+        xs = np.linspace(0.45, 0.66, 20)
+        ax.plot(xs, 2 * m - xs, color=GRID, lw=0.7, zorder=1)
+    x, y = zip(*[pt(r) for k, r in c2.items() if k.startswith("C2_")])
+    ax.scatter(x, y, s=22, color=GRAY, zorder=2, label="lexical review route only (C2 grid)")
+    on = [k for k in t if "_r0.3t4_d" in k]
+    x, y = zip(*[pt(t[k]) for k in on])
+    ax.scatter(x, y, s=30, color=BLUE, edgecolor="white", lw=0.8, zorder=3, label="lexical (w=0.3, τ=4) + dense review route")
+    rep = sorted((k for k in t if "_r0t0_d" in k), key=lambda k: float(k.split("_d")[1].split("t")[0]))
+    x, y = zip(*[pt(t[k]) for k in rep])
+    ax.plot(x, y, color=AQUA, lw=1.2, zorder=3)
+    ax.scatter(x, y, s=36, color=AQUA, edgecolor="white", lw=0.8, zorder=4, label="dense review route instead of lexical (τ=4)")
+    for k in rep:
+        w = k.split("_d")[1].split("t")[0]
+        ax.annotate(f"w={w}", pt(t[k]), xytext=(5, 3), textcoords="offset points", fontsize=6.5, color=TEXT2)
+    bx, by = pt(t[s["base"]])
+    ax.scatter(bx, by, s=70, marker="D", color=TEXT, edgecolor="white", lw=1, zorder=5, label="base = C2 best on Kaggle (w=0.3, τ=4)")
+    for key, txt in (("primary", "primary"), ("conservative", "conservative")):
+        if s.get(key):
+            ax.annotate(txt, pt(t[s[key]]), xytext=(6, -11), textcoords="offset points", fontsize=7, color=TEXT, fontweight="bold")
+    ax.set_xlim(0.47, 0.66)
+    ax.set_ylim(0.635, 0.695)
+    ax.set_xlabel("V1 Recall@10 (gold has no train reviews: cost)")
+    ax.set_ylabel("V2* Recall@10 (gold has train reviews: gain)")
+    ax.legend(loc="lower left", fontsize=6.5, frameon=False)
+    ax.set_title("C3: the dense review route alone lands on the lexical frontier; adding it on top\nof the lexical route trades V1 for V2* (gray lines: equal mean of V1 and V2*)", fontsize=8, loc="left", color=TEXT)
+    fig.savefig(FIG_DIR / "c3_fusion.png")
     plt.close(fig)
 
 
 def main():
     set_seed(42)
     FIG_DIR.mkdir(parents=True, exist_ok=True)
-    for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff, fig_b_training, fig_c_fusion, fig_c_kaggle_fit):
+    for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff, fig_b_training, fig_c_fusion, fig_c_kaggle_fit, fig_c3):
         f()
         print(f"built {f.__name__}")
 

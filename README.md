@@ -43,6 +43,7 @@ To be filled in: `bash scripts/run.sh` will run the full pipeline and write `out
 | `notebooks/aws_C3_dense_review.ipynb` | One-click AWS run: dense review route with B3, B3 retrained on all 20k (B3all), fp16 export, push |
 | `src/fusion.py` | Experiment C: z-score fusion of dense, BM25 and the train-review route (runs locally on CPU) |
 | `src/analysis_c.py` | Fit of Kaggle vs validation scenarios for the fusion submissions |
+| `src/fusion_c3.py` | Experiment C3: adds the dense review route to the best C2 fusion (runs locally on CPU) |
 | `report/` | Per-submission notes (what, why, theory, expectation, result) and figures |
 | `scripts/` | Entry-point shell scripts (`exp_a.sh`) |
 | `notebooks/aws.ipynb` | Runner for the SageMaker notebook: sync, run, push results |

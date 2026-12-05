@@ -22,14 +22,20 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 09 | `C1_test_B3_alpha0.2.csv` | fusion: $z_{dense} + 0.2\,z_{BM25}$ | **0.6405** | **0.65011** | [09](subs/09_C_fusion.md) |
 | 10 | `C2_test_B3_a0.2_w0.1_t5.csv` | #09 + train-review route (w=0.1, τ=5) | 0.6438‡ | **0.67247** | [09](subs/09_C_fusion.md) |
 | 11 | `C2_test_B3_a0.2_w0.2_t5.csv` | #09 + train-review route (w=0.2, τ=5) | 0.6420‡ | **0.68456** | [09](subs/09_C_fusion.md) |
-| 12 | `C2_test_B3_a0.2_w0.2_t4.csv` | review route (w=0.2, τ=4), Kaggle–val fit 예측 0.702 | 0.6382‡ | pending | [09](subs/09_C_fusion.md) |
-| 13 | `C2_test_B3_a0.2_w0.3_t4.csv` | review route (w=0.3, τ=4), fit 예측 0.698 | 0.6175‡ | pending | [09](subs/09_C_fusion.md) |
-| 14 | `C2_test_B3_a0.2_w0.3_t3.csv` | review route (w=0.3, τ=3), fit 예측 0.723 (먼 외삽) | 0.5920‡ | pending | [09](subs/09_C_fusion.md) |
-| 15 | `B3all_ft_msmarco_listwise.csv` | B3 설정으로 train 20k 전부 학습 (최종 dense 모델). Dense review route(DR) 후보도 함께 생성 | – (val 학습에 사용) | AWS 실행 대기 | [15](subs/15_B3all_dense_review.md) |
+| 12 | `C2_test_B3_a0.2_w0.2_t4.csv` | review route (w=0.2, τ=4), Kaggle–val fit 예측 0.702 | 0.6382‡ | **0.69191** | [09](subs/09_C_fusion.md) |
+| 13 | `C2_test_B3_a0.2_w0.3_t4.csv` | review route (w=0.3, τ=4), fit 예측 0.698 | 0.6175‡ | **0.69392** (best) | [09](subs/09_C_fusion.md) |
+| 14 | `C2_test_B3_a0.2_w0.3_t3.csv` | review route (w=0.3, τ=3), fit 예측 0.723 (먼 외삽) | 0.5920‡ | **0.68657** | [09](subs/09_C_fusion.md) |
+| 15 | `B3all_ft_msmarco_listwise.csv` | B3 설정으로 train 20k 전부 학습 (최종 dense 모델). Dense review route(DR) 후보도 함께 생성 | – (val 학습에 사용) | pending | [15](subs/15_B3all_dense_review.md) |
+| 16 | `C3_test_B3_cos_r0t0_d0.75t4.csv` | C2 best에서 lexical review 경로를 dense review route로 대체 (w=0.75, τ=4), 사전 규칙의 primary | 0.6230‡ | pending | [16](subs/16_C3_dense_review_fusion.md) |
+| 17 | `C3_test_B3_cos_r0t0_d0.5t4.csv` | #16과 같고 w=0.5 (첫 실행의 primary; V1이 0.029 높음) | 0.6365‡ | pending | [16](subs/16_C3_dense_review_fusion.md) |
+| 18 | `C3_test_B3_cos_r0t0_d0.2t4.csv` | #16과 같고 w=0.2 (conservative) | 0.6410‡ | pending | [16](subs/16_C3_dense_review_fusion.md) |
+| 19 | `C3_test_B3all_cos_r0t0_d0.75t4.csv` | #16의 dense와 DR을 B3all로 교체 | –§ | pending | [16](subs/16_C3_dense_review_fusion.md) |
+| 20 | `C3_test_B3all_cos_r0t0_d0.5t4.csv` | #17의 dense와 DR을 B3all로 교체 | –§ | pending | [16](subs/16_C3_dense_review_fusion.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
 ‡ V1과 V2\*의 평균. V2\*는 dense와 BM25에는 review 5개를, review 경로에만 review 0–2번을 쓴다. 노트 09 참조.
+§ B3all은 val 상품을 학습에 썼으므로 validation이 불가능하다. Hyperparameter는 B3로 검증한 값을 그대로 쓴다.
 
 ## Figures
 
@@ -42,7 +48,8 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | ![](figures/a7_tradeoff.png) | A7 trade-off: 정답 상품에 train review가 있으면 이득, 없으면 손해 |
 | ![](figures/b3_training.png) | B3 fine-tuning의 epoch별 validation recall (zero-shot, BM25 기준선 포함) |
 | ![](figures/c_fusion.png) | C1 BM25 가중치 α 곡선과 RRF, C2 review 경로의 비용(V1)과 이득(V2\*) |
-| ![](figures/c_kaggle_fit.png) | Kaggle − V1 대 V2\* − V1. 제출한 점과, 아직 점수가 없는 변형의 예측 위치 |
+| ![](figures/c_kaggle_fit.png) | Review 경로의 세기(V2\* − V1)에 따른 Kaggle 점수. 제출 전에 적어 둔 직선 fit 예측(속이 빈 점)과 실제 값 |
+| ![](figures/c3_fusion.png) | C3: lexical review 경로(C2 grid), lexical + dense review route, dense review route로 대체한 경우의 V1(비용) 대 V2\*(이득) |
 
 ## 현재까지의 결론
 
@@ -57,3 +64,5 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 9. Dense 모델은 Kaggle이 val보다 0.024–0.029 높았다 (B2, B3). 학습하지 않은 B2도 같은 폭이므로, B3의 차이는 train 상품을 외운 효과라기보다 dense 모델 공통의 val–test 차이로 보인다. "fine-tuning이 train 상품을 기억해 크게 이득을 볼 것"이라던 기대는 지지되지 않았다.
 10. z-score fusion $z_d + 0.2\,z_b$로 val R@10이 0.6405가 되었다 (B3 대비 +0.060, RRF 0.6025보다 높음). Dense와 함께 쓰면 lexical review 경로의 validation 이득은 작아진다.
 11. 그러나 Kaggle에서는 review 경로를 더할수록 좋았다 (0.650 → 0.672 → 0.685). Kaggle − V1 = a + q(V2\* − V1)로 맞추면 q = 1.17 > 1이다. 즉 V2\*도 test의 review 경로 이득을 과소평가한다. 이 경로는 validation만으로는 고를 수 없고, Kaggle을 보조 신호로 쓴다 (public overfitting 위험을 감수).
+12. Review 경로의 Kaggle 이득은 포화한다. 직선 fit이 0.723을 예측한 가장 공격적인 설정(w=0.3, τ=3)은 0.687이었고, 최선은 w=0.3, τ=4의 0.694다. Validation은 방향을 알려 주지만 최적 세기는 알려 주지 못한다. 이 축에 public 제출을 6개 썼으므로, 이후 선택에서는 제출 수를 아낀다.
+13. Dense review route(train 상품의 review 묶음을 B3로 인코딩해 query와 비교)는 단독으로 V2\* R@10 0.42다. Lexical 경로 위에 더하면 V1 비용이 커지고, lexical 경로를 대체하면 base(Kaggle best)보다 V1과 V2\*가 모두 높다. 다만 C2 grid의 좋은 설정들과 같은 경계 위에 있어, Kaggle 이득은 작을 것으로 본다(제출 전 기대 0.695–0.705).

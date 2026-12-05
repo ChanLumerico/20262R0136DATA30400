@@ -1,0 +1,52 @@
+{
+ "exp_id": "C3_test_B3_cos_r0t0_d0.75t4",
+ "time_utc": "2026-12-05T15:05:36+00:00",
+ "git": {
+  "commit": "4ba1346826d41b5e18a21090fe3f7d7528441e85",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "dense": "B3_ft_msmarco_listwise",
+  "dense_review": "DR_B3_ft_msmarco_listwise",
+  "sim": "cos",
+  "split": "test",
+  "lexical": {
+   "model": "bm25",
+   "fields": [
+    "title",
+    "store",
+    "features",
+    "description"
+   ],
+   "field_mode": "concat",
+   "field_weights": null,
+   "k1": 3.0,
+   "b": 1.0,
+   "query_mode": "binary",
+   "expansion": "none"
+  },
+  "fusion": {
+   "alpha": 0.2,
+   "w_r": 0.0,
+   "tau_r": 0.0,
+   "w_dr": 0.75,
+   "tau_dr": 4.0
+  }
+ },
+ "metrics": {
+  "kaggle_public_recall@10": null
+ },
+ "submission": "submissions/C3_test_B3_cos_r0t0_d0.75t4.csv",
+ "val_estimate": {
+  "mean_V1_V2s_recall@10": 0.623,
+  "V1": "C3_B3_cos_r0t0_d0.75t4_V1",
+  "V2s": "C3_B3_cos_r0t0_d0.75t4_V2s",
+  "validated_with": "B3_ft_msmarco_listwise"
+ }
+}
