@@ -107,31 +107,34 @@ def fig_recall_curve():
 def fig_val_vs_kaggle():
     """Local validation vs Kaggle public score for every scored submission."""
     pts = []
-    for p in sorted(RESULTS_DIR.glob("*_test_*.json")):
+    for p in sorted(RESULTS_DIR.glob("*.json")):
         d = json.loads(p.read_text())
+        if not isinstance(d, dict) or not isinstance(d.get("metrics"), dict):
+            continue
         kag = d["metrics"].get("kaggle_public_recall@10")
         if kag is None:
             continue
         if d.get("val_exp"):
             pts.append((d["exp_id"], load(d["val_exp"])["metrics"]["recall@10"], kag, "direct"))
         elif d.get("val_estimate"):
-            pts.append((d["exp_id"], d["val_estimate"]["mean_V1_V2_recall@10"], kag, "estimate"))
+            est = next(v for k2, v in d["val_estimate"].items() if k2.startswith("mean_"))
+            pts.append((d["exp_id"], est, kag, "estimate"))
     if not pts:
         return
     fig, ax = plt.subplots(figsize=(4.4, 4.0))
-    lim = (0.2, 0.65)
+    lim = (0.2, 0.72)
     ax.plot(lim, lim, color=TEXT2, lw=0.8, ls="--")
-    ax.text(0.57, 0.6, "val = Kaggle", fontsize=7, color=TEXT2, rotation=40)
+    ax.text(0.24, 0.215, "val = Kaggle", fontsize=7, color=TEXT2, rotation=40)
     for exp_id, v, k, kind in pts:
         masked = "mask" in exp_id and "nomask" not in exp_id
         color, marker = (AQUA, "^") if kind == "estimate" else (ORANGE, "s") if masked else (BLUE, "o")
         ax.scatter(v, k, s=60, color=color, marker=marker, edgecolor="white", lw=1.5, zorder=3)
-        ax.annotate(exp_id.replace("_test", ""), (v, k), xytext=(6, -3), textcoords="offset points", fontsize=7, color=TEXT)
+        ax.annotate(exp_id.replace("_test", "").replace("_B3_a0.2", ""), (v, k), xytext=(6, -3), textcoords="offset points", fontsize=6, color=TEXT)
     ax.set_xlim(*lim)
     ax.set_ylim(*lim)
     ax.set_xlabel("Local validation Recall@10")
     ax.set_ylabel("Kaggle public Recall@10")
-    ax.set_title("Validation vs Kaggle (circle = unmasked, square = masked,\ntriangle = A7, x is the V1/V2 mean, an estimate)", fontsize=8, loc="left", color=TEXT)
+    ax.set_title("Validation vs Kaggle (circle = validation run, square = masked,\ntriangle = A7/C2, x is a mean of two val scenarios)", fontsize=8, loc="left", color=TEXT)
     fig.savefig(FIG_DIR / "val_vs_kaggle.png")
     plt.close(fig)
 
@@ -239,10 +242,44 @@ def fig_c_fusion():
     plt.close(fig)
 
 
+def fig_c_kaggle_fit():
+    """Kaggle - V1 against V2* - V1 for scored fusion submissions, with the least-squares line and unscored variants."""
+    p = RESULTS_DIR / "C_kaggle_fit.json"
+    if not p.exists():
+        return
+    fit = json.loads(p.read_text())
+    c2 = json.loads((RESULTS_DIR / "C_B3_summary.json").read_text())["c2"]
+    scored = {pt["exp_id"] for pt in fit["points"]}
+    fig, ax = plt.subplots(figsize=(5.2, 3.8))
+    xs = np.linspace(0, 0.2, 50)
+    ax.plot(xs, fit["a"] + fit["q"] * xs, color=TEXT2, lw=1, ls="--")
+    ax.plot(xs, fit["a"] + xs, color=GRID, lw=1)
+    ax.text(0.185, fit["a"] + 0.185 - 0.016, "slope 1", fontsize=7, color=TEXT2)
+    ax.text(0.005, 0.2, f"dashed: least-squares fit, slope q = {fit['q']:.2f}\n(3 points, 2 parameters: weak evidence)", fontsize=7, color=TEXT2)
+    for pt in fit["points"]:
+        x, y = pt["V2s"] - pt["V1"], pt["kaggle"] - pt["V1"]
+        ax.scatter(x, y, s=50, color=BLUE, edgecolor="white", lw=1.2, zorder=3)
+        ax.annotate(f"{pt['exp_id'].split('_B3_')[1]}: {pt['kaggle']:.3f}", (x, y), xytext=(6, -10), textcoords="offset points", fontsize=7, color=TEXT)
+    for p2 in sorted(RESULTS_DIR.glob("C2_test_B3_*.json")):
+        d = json.loads(p2.read_text())
+        name = d["exp_id"].replace("_test", "")
+        if d["exp_id"] in scored or name not in c2:
+            continue
+        r = c2[name]
+        x = r["V2s"]["recall@10"] - r["V1"]["recall@10"]
+        ax.scatter(x, fit["a"] + fit["q"] * x, s=50, facecolor="white", edgecolor=ORANGE, lw=1.5, zorder=3)
+        ax.annotate(name.split("_B3_")[1] + " (not scored)", (x, fit["a"] + fit["q"] * x), xytext=(6, -3), textcoords="offset points", fontsize=7, color=TEXT2)
+    ax.set_xlabel("V2* - V1 (validation gain minus cost of the review route)")
+    ax.set_ylabel("Kaggle - V1")
+    ax.set_title("Kaggle rewards the review route more than validation predicts\n(filled = scored, hollow = position the fit predicts)", fontsize=8, loc="left", color=TEXT)
+    fig.savefig(FIG_DIR / "c_kaggle_fit.png")
+    plt.close(fig)
+
+
 def main():
     set_seed(42)
     FIG_DIR.mkdir(parents=True, exist_ok=True)
-    for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff, fig_b_training, fig_c_fusion):
+    for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff, fig_b_training, fig_c_fusion, fig_c_kaggle_fit):
         f()
         print(f"built {f.__name__}")
 

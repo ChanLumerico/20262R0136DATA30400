@@ -38,6 +38,11 @@ To be filled in: `bash scripts/run.sh` will run the full pipeline and write `out
 | `src/analysis_a7.py` | Aggregate analysis of review-match scores (share of test golds that are train items) |
 | `src/dense.py` | Dense bi-encoder: zero-shot retrieval and fine-tuning (model given by name; `tiny-random` for smoke tests) |
 | `notebooks/aws_B_dense.ipynb` | One-click AWS run for experiment B (setup, checks, B1–B3, push) |
+| `src/dense_review.py` | Dense review-to-review route: each train item represented by the embedding of its own train reviews (candidates for fusion) |
+| `src/ckpt.py` | Checkpoint housekeeping: drop optimizer states of finished runs, export final weights in fp16 |
+| `notebooks/aws_C3_dense_review.ipynb` | One-click AWS run: dense review route with B3, B3 retrained on all 20k (B3all), fp16 export, push |
+| `src/fusion.py` | Experiment C: z-score fusion of dense, BM25 and the train-review route (runs locally on CPU) |
+| `src/analysis_c.py` | Fit of Kaggle vs validation scenarios for the fusion submissions |
 | `report/` | Per-submission notes (what, why, theory, expectation, result) and figures |
 | `scripts/` | Entry-point shell scripts (`exp_a.sh`) |
 | `notebooks/aws.ipynb` | Runner for the SageMaker notebook: sync, run, push results |

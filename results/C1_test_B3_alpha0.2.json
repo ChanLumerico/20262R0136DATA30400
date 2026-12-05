@@ -37,7 +37,7 @@
   }
  },
  "metrics": {
-  "kaggle_public_recall@10": null
+  "kaggle_public_recall@10": 0.65011
  },
  "submission": "submissions/C1_test_B3_alpha0.2.csv",
  "val_exp": "C1_B3_alpha0.2",

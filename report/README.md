@@ -19,9 +19,13 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 06 | `B1_zs_bert_base.csv` | zero-shot dense, `bert-base-uncased` (MLM만), mean pooling, cosine | 0.0285 | pending | [06](subs/06_B_zeroshot_dense.md) |
 | 07 | `B2_zs_msmarco_bert_dot.csv` | zero-shot dense, `msmarco-bert-base-dot-v5` (MS MARCO bi-encoder), dot | 0.3760 | **0.40034** | [06](subs/06_B_zeroshot_dense.md) |
 | 08 | `B3_ft_msmarco_listwise.csv` | B2를 fine-tuning, list-wise in-batch negatives, 3 epochs | **0.5805** | **0.60932** | [08](subs/08_B3_ft_msmarco_listwise.md) |
-| 09 | `C1_test_B3_alpha0.2.csv` | fusion: $z_{dense} + 0.2\,z_{BM25}$ | **0.6405** | pending | [09](subs/09_C_fusion.md) |
-| 10 | `C2_test_B3_a0.2_w0.1_t5.csv` | #09 + train-review route (w=0.1, τ=5) | 0.6438‡ | pending | [09](subs/09_C_fusion.md) |
-| 11 | `C2_test_B3_a0.2_w0.2_t5.csv` | #09 + train-review route (w=0.2, τ=5) | 0.6420‡ | pending | [09](subs/09_C_fusion.md) |
+| 09 | `C1_test_B3_alpha0.2.csv` | fusion: $z_{dense} + 0.2\,z_{BM25}$ | **0.6405** | **0.65011** | [09](subs/09_C_fusion.md) |
+| 10 | `C2_test_B3_a0.2_w0.1_t5.csv` | #09 + train-review route (w=0.1, τ=5) | 0.6438‡ | **0.67247** | [09](subs/09_C_fusion.md) |
+| 11 | `C2_test_B3_a0.2_w0.2_t5.csv` | #09 + train-review route (w=0.2, τ=5) | 0.6420‡ | **0.68456** | [09](subs/09_C_fusion.md) |
+| 12 | `C2_test_B3_a0.2_w0.2_t4.csv` | review route (w=0.2, τ=4), Kaggle–val fit 예측 0.702 | 0.6382‡ | pending | [09](subs/09_C_fusion.md) |
+| 13 | `C2_test_B3_a0.2_w0.3_t4.csv` | review route (w=0.3, τ=4), fit 예측 0.698 | 0.6175‡ | pending | [09](subs/09_C_fusion.md) |
+| 14 | `C2_test_B3_a0.2_w0.3_t3.csv` | review route (w=0.3, τ=3), fit 예측 0.723 (먼 외삽) | 0.5920‡ | pending | [09](subs/09_C_fusion.md) |
+| 15 | `B3all_ft_msmarco_listwise.csv` | B3 설정으로 train 20k 전부 학습 (최종 dense 모델). Dense review route(DR) 후보도 함께 생성 | – (val 학습에 사용) | AWS 실행 대기 | [15](subs/15_B3all_dense_review.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
@@ -38,6 +42,7 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | ![](figures/a7_tradeoff.png) | A7 trade-off: 정답 상품에 train review가 있으면 이득, 없으면 손해 |
 | ![](figures/b3_training.png) | B3 fine-tuning의 epoch별 validation recall (zero-shot, BM25 기준선 포함) |
 | ![](figures/c_fusion.png) | C1 BM25 가중치 α 곡선과 RRF, C2 review 경로의 비용(V1)과 이득(V2\*) |
+| ![](figures/c_kaggle_fit.png) | Kaggle − V1 대 V2\* − V1. 제출한 점과, 아직 점수가 없는 변형의 예측 위치 |
 
 ## 현재까지의 결론
 
@@ -50,4 +55,5 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 7. Zero-shot dense는 BM25보다 낮다 (MS MARCO bi-encoder val 0.376 vs 0.482). Domain과 query 길이가 다르기 때문이다. 하지만 fine-tuning 3 epochs로 val 0.5805가 되어 BM25를 +0.099 넘었다.
 8. BM25와 fine-tuned dense는 서로 다른 query를 맞힌다 (val oracle R@10 0.6805). 다음은 fusion(실험 C)이다.
 9. Dense 모델은 Kaggle이 val보다 0.024–0.029 높았다 (B2, B3). 학습하지 않은 B2도 같은 폭이므로, B3의 차이는 train 상품을 외운 효과라기보다 dense 모델 공통의 val–test 차이로 보인다. "fine-tuning이 train 상품을 기억해 크게 이득을 볼 것"이라던 기대는 지지되지 않았다.
-10. z-score fusion $z_d + 0.2\,z_b$로 val R@10이 0.6405가 되었다 (B3 대비 +0.060, RRF 0.6025보다 높음). Dense와 함께 쓰면 lexical review 경로의 이득은 작아진다.
+10. z-score fusion $z_d + 0.2\,z_b$로 val R@10이 0.6405가 되었다 (B3 대비 +0.060, RRF 0.6025보다 높음). Dense와 함께 쓰면 lexical review 경로의 validation 이득은 작아진다.
+11. 그러나 Kaggle에서는 review 경로를 더할수록 좋았다 (0.650 → 0.672 → 0.685). Kaggle − V1 = a + q(V2\* − V1)로 맞추면 q = 1.17 > 1이다. 즉 V2\*도 test의 review 경로 이득을 과소평가한다. 이 경로는 validation만으로는 고를 수 없고, Kaggle을 보조 신호로 쓴다 (public overfitting 위험을 감수).

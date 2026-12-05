@@ -18,6 +18,8 @@ Examples:
   python -m src.dense --model <ms-marco-bi-encoder> --mode train --epochs 3 --save-test --exp-id B3_ft
 Outputs: results/<exp_id>.json, results/cands/<exp_id>_{val,test}.npz (top-100 ids/scores and per-query
 score mean/std for later fusion), submissions/<exp_id>.csv, checkpoints/<exp_id>/epoch_<n>/ (resumable).
+--prune-optim keeps only the latest optimizer state while training and drops it once results are written (src.ckpt);
+a finished, pruned run still loads (training is skipped), but it cannot be extended to more epochs.
 """
 import argparse
 import contextlib
@@ -32,13 +34,13 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from src.ckpt import CKPT_DIR, strip_optimizer
 from src.common import ROOT, RESULTS_DIR, SMOKE_DIR, SUBMISSION_DIR, TOP_K, load_all, load_split, save_result, set_seed, write_submission
 from src.metrics import gold_ranks, summarize
 from src.text import FIELDS, clean
 
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 TINY = "tiny-random"
-CKPT_DIR = ROOT / "checkpoints"
 SAVE_DEPTH = 100   # candidates saved per query for fusion
 EVAL_DEPTH = 1000  # candidates used for Recall@1000
 
@@ -282,6 +284,7 @@ def main():
     ap.add_argument("--grad-ckpt", choices=("auto", "on", "off"), default="auto", help="auto: on for CUDA training")
     ap.add_argument("--train-all", action="store_true", help="train on all 20k train queries (no validation)")
     ap.add_argument("--save-test", action="store_true", help="write the test submission and test candidates")
+    ap.add_argument("--prune-optim", action="store_true", help="keep only the latest optimizer state; drop it once results are written")
     ap.add_argument("--limit", type=int, default=None, help="first N train/val/test queries (smoke test)")
     ap.add_argument("--device", default=None)
     ap.add_argument("--amp", choices=("auto", "on", "off"), default="auto", help="auto: on for CUDA")
@@ -327,9 +330,12 @@ def main():
         scaler = make_scaler(dev, runner.amp)
         if ckpt is not None:
             state = torch.load(ckpt / "state.pt", map_location="cpu")
-            opt.load_state_dict(state["optimizer"])
-            sched.load_state_dict(state["scheduler"])
             history = state["history"]
+            if start_epoch < args.epochs:  # a finished run may have had its optimizer state pruned (src.ckpt)
+                if "optimizer" not in state:
+                    raise RuntimeError(f"{ckpt / 'state.pt'} has no optimizer state (pruned); cannot resume training")
+                opt.load_state_dict(state["optimizer"])
+                sched.load_state_dict(state["scheduler"])
         gold_docs = [docs[index[q["item_id"]]] for q in tr]
         for epoch in range(start_epoch + 1, args.epochs + 1):
             runner.enc.train()
@@ -366,6 +372,8 @@ def main():
                 runner.enc.model.save_pretrained(out)
                 runner.enc.tok.save_pretrained(out)
             torch.save({"optimizer": opt.state_dict(), "scheduler": sched.state_dict(), "history": history, "epoch": epoch}, out / "state.pt")
+            if args.prune_optim:  # only the latest optimizer state is needed to resume
+                strip_optimizer(exp_id, keep_latest=True)
 
     # final evaluation (and test predictions) with the current weights
     te = time.time()
@@ -389,6 +397,8 @@ def main():
                 runtime_sec=round(time.time() - t0, 1), val_exp=exp_id if res_val is not None else None, **extra)
     if metrics.get("recall@10") is not None:
         print(f"[{exp_id}] val R@10={metrics['recall@10']:.4f} R@100={metrics['recall@100']:.4f} R@1000={metrics['recall@1000']:.4f}")
+    if args.mode == "train" and args.prune_optim:  # results are written, so the run no longer needs to resume
+        strip_optimizer(exp_id)
     print(f"[{exp_id}] done in {time.time() - t0:.0f}s")
 
 
