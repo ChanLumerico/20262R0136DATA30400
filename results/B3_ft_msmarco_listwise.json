@@ -47,7 +47,7 @@
   "recall@1000": 0.994,
   "mrr@10": 0.3486,
   "n": 2000,
-  "kaggle_public_recall@10": null
+  "kaggle_public_recall@10": 0.60932
  },
  "env": {
   "device": "cuda",

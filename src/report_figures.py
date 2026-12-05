@@ -165,10 +165,84 @@ def fig_a7_tradeoff():
     plt.close(fig)
 
 
+def fig_b_training():
+    """B3 fine-tuning: validation recall per epoch, with zero-shot dense and best BM25 as references."""
+    p = RESULTS_DIR / "B3_ft_msmarco_listwise.json"
+    if not p.exists():
+        return
+    hist = json.loads(p.read_text())["history"]
+    ep = [0] + [h["epoch"] for h in hist]
+    zs = load("B2_zs_msmarco_bert_dot")["metrics"]
+    bm = load("A6_best_nomask")["metrics"]
+    fig, ax = plt.subplots(figsize=(5.0, 3.4))
+    for key, color, label in (("recall@10", BLUE, "Recall@10"), ("recall@100", ORANGE, "Recall@100")):
+        ys = [zs[key]] + [h["val"][key] for h in hist]
+        ax.plot(ep, ys, color=color, lw=2, marker="o", ms=5, label=label)
+        ax.annotate(f"{ys[-1]:.3f}", (ep[-1], ys[-1]), xytext=(6, 0), textcoords="offset points", fontsize=7, color=TEXT, va="center")
+        ax.axhline(bm[key], color=color, lw=0.8, ls="--")
+        ax.text(0.05, bm[key] + 0.018, f"BM25 best {key.split('@')[0][0].upper()}@{key.split('@')[1]} {bm[key]:.3f}", fontsize=7, color=TEXT2)
+    ax.set_xticks(ep, ["0\n(zero-shot)"] + [str(e) for e in ep[1:]])
+    ax.set_xlabel("Fine-tuning epoch")
+    ax.set_ylabel("Validation recall")
+    ax.set_ylim(0.3, 1.0)
+    ax.legend(loc="lower right", fontsize=8)
+    ax.set_title("B3: bi-encoder fine-tuning (MS MARCO init, list-wise in-batch negatives)", fontsize=8, loc="left", color=TEXT)
+    fig.savefig(FIG_DIR / "b3_training.png")
+    plt.close(fig)
+
+
+def fig_c_fusion():
+    """C: (left) BM25 weight alpha in z_d + alpha*z_b; (right) review-route cost (V1) vs benefit (V2*)."""
+    p = RESULTS_DIR / "C_B3_summary.json"
+    if not p.exists():
+        return
+    d = json.loads(p.read_text())
+    t, c2 = d["table"], d["c2"]
+    alphas = sorted(float(k.split("alpha")[1]) for k in t if "alpha" in k)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.0, 3.6))
+    for key, color, label in (("recall@10", BLUE, "Recall@10"), ("recall@100", ORANGE, "Recall@100")):
+        ys = [t[f"C1_B3_alpha{a:g}"][key] for a in alphas]
+        ax1.plot(alphas, ys, color=color, lw=2, marker="o", ms=4, label=label)
+        ax1.axhline(t["C1_B3_rrf"][key], color=color, lw=0.8, ls=":")
+    ax1.text(0.62, t["C1_B3_rrf"]["recall@10"] + 0.006, "RRF (dotted)", fontsize=7, color=TEXT2)
+    best = d["alpha"]
+    ax1.annotate(f"alpha={best:g}: {t[d['best_c1']]['recall@10']:.3f}", (best, t[d["best_c1"]]["recall@10"]),
+                 xytext=(8, 8), textcoords="offset points", fontsize=7, color=TEXT)
+    ax1.set_xlabel("alpha (BM25 weight; dense weight = 1)")
+    ax1.set_ylabel("Validation recall")
+    ax1.legend(loc="center right", fontsize=7)
+    ax1.set_title("C1: dense (B3) + alpha * BM25", fontsize=8, loc="left", color=TEXT)
+    ref = c2[d["best_c1"]]
+    markers = {3.0: "^", 4.0: "s", 5.0: "o"}
+    ws = sorted({float(k.split("_w")[1].split("_")[0]) for k in c2 if k.startswith("C2")})
+    cmap = plt.get_cmap("Blues")
+    for k, r in c2.items():
+        if not k.startswith("C2"):
+            continue
+        w = float(k.split("_w")[1].split("_")[0]); tau = float(k.split("_t")[-1])
+        ax2.scatter(r["V1"]["recall@10"], r["V2s"]["recall@10"], s=36, marker=markers[tau], edgecolor="white", lw=1,
+                    color=cmap(0.35 + 0.65 * ws.index(w) / max(1, len(ws) - 1)), zorder=3)
+    ax2.scatter(ref["V1"]["recall@10"], ref["V2s"]["recall@10"], s=50, marker="D", color=TEXT, zorder=4)
+    ax2.annotate("w = 0 (C1)", (ref["V1"]["recall@10"], ref["V2s"]["recall@10"]), xytext=(-52, -12), textcoords="offset points", fontsize=7, color=TEXT)
+    for k in d["c2_ranking"][:2]:
+        r = c2[k]
+        ax2.annotate(k.split("_a")[1].split("_", 1)[1], (r["V1"]["recall@10"], r["V2s"]["recall@10"]), xytext=(5, 4),
+                     textcoords="offset points", fontsize=7, color=TEXT)
+    for tau, m in markers.items():
+        ax2.scatter([], [], marker=m, color=cmap(0.7), label=f"tau = {tau:g}")
+    ax2.legend(loc="lower left", fontsize=7, title="darker = larger w (0.1 to 1)", title_fontsize=7)
+    ax2.set_xlabel("V1 Recall@10 (gold has no train reviews)")
+    ax2.set_ylabel("V2* Recall@10 (gold has train reviews)")
+    ax2.set_title("C2: adding the review route w * max(0, z_r - tau)", fontsize=8, loc="left", color=TEXT)
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "c_fusion.png")
+    plt.close(fig)
+
+
 def main():
     set_seed(42)
     FIG_DIR.mkdir(parents=True, exist_ok=True)
-    for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff):
+    for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff, fig_b_training, fig_c_fusion):
         f()
         print(f"built {f.__name__}")
 

@@ -1,0 +1,45 @@
+{
+ "exp_id": "C1_test_B3_alpha0.2",
+ "time_utc": "2026-12-05T12:02:19+00:00",
+ "git": {
+  "commit": "8f46e19a911427405666e31467d197339c0a8191",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "dense": "B3_ft_msmarco_listwise",
+  "fusion": [
+   "lin",
+   0.2,
+   0.0,
+   0.0
+  ],
+  "split": "test",
+  "lexical": {
+   "model": "bm25",
+   "fields": [
+    "title",
+    "store",
+    "features",
+    "description"
+   ],
+   "field_mode": "concat",
+   "field_weights": null,
+   "k1": 3.0,
+   "b": 1.0,
+   "query_mode": "binary",
+   "expansion": "none"
+  }
+ },
+ "metrics": {
+  "kaggle_public_recall@10": null
+ },
+ "submission": "submissions/C1_test_B3_alpha0.2.csv",
+ "val_exp": "C1_B3_alpha0.2",
+ "val_estimate": null
+}
