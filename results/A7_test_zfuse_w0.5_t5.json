@@ -30,8 +30,13 @@
   "split": "test"
  },
  "metrics": {
-  "kaggle_public_recall@10": null
+  "kaggle_public_recall@10": 0.54043
  },
  "runtime_sec": 58.4,
- "submission": "submissions/A7_test_zfuse_w0.5_t5.csv"
+ "submission": "submissions/A7_test_zfuse_w0.5_t5.csv",
+ "val_estimate": {
+  "mean_V1_V2_recall@10": 0.4575,
+  "V1": "A7_V1_zfuse_w0.5_t5",
+  "V2": "A7_V2_zfuse_w0.5_t5"
+ }
 }

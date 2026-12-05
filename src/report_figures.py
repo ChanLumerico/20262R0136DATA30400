@@ -110,24 +110,28 @@ def fig_val_vs_kaggle():
     for p in sorted(RESULTS_DIR.glob("*_test_*.json")):
         d = json.loads(p.read_text())
         kag = d["metrics"].get("kaggle_public_recall@10")
-        if kag is None or "val_exp" not in d:
+        if kag is None:
             continue
-        pts.append((d["exp_id"], load(d["val_exp"])["metrics"]["recall@10"], kag))
+        if d.get("val_exp"):
+            pts.append((d["exp_id"], load(d["val_exp"])["metrics"]["recall@10"], kag, "direct"))
+        elif d.get("val_estimate"):
+            pts.append((d["exp_id"], d["val_estimate"]["mean_V1_V2_recall@10"], kag, "estimate"))
     if not pts:
         return
     fig, ax = plt.subplots(figsize=(4.4, 4.0))
     lim = (0.2, 0.65)
     ax.plot(lim, lim, color=TEXT2, lw=0.8, ls="--")
     ax.text(0.57, 0.6, "val = Kaggle", fontsize=7, color=TEXT2, rotation=40)
-    for exp_id, v, k in pts:
+    for exp_id, v, k, kind in pts:
         masked = "mask" in exp_id and "nomask" not in exp_id
-        ax.scatter(v, k, s=60, color=ORANGE if masked else BLUE, marker="s" if masked else "o", edgecolor="white", lw=1.5, zorder=3)
+        color, marker = (AQUA, "^") if kind == "estimate" else (ORANGE, "s") if masked else (BLUE, "o")
+        ax.scatter(v, k, s=60, color=color, marker=marker, edgecolor="white", lw=1.5, zorder=3)
         ax.annotate(exp_id.replace("_test", ""), (v, k), xytext=(6, -3), textcoords="offset points", fontsize=7, color=TEXT)
     ax.set_xlim(*lim)
     ax.set_ylim(*lim)
     ax.set_xlabel("Local validation Recall@10")
     ax.set_ylabel("Kaggle public Recall@10")
-    ax.set_title("Validation tracks Kaggle, except the train-masking A/B\n(circle = unmasked, square = masked)", fontsize=8, loc="left", color=TEXT)
+    ax.set_title("Validation vs Kaggle (circle = unmasked, square = masked,\ntriangle = A7, x is the V1/V2 mean, an estimate)", fontsize=8, loc="left", color=TEXT)
     fig.savefig(FIG_DIR / "val_vs_kaggle.png")
     plt.close(fig)
 
