@@ -1,0 +1,19 @@
+{
+ "pilots": {
+  "M2p_bert": {
+   "init": "bert-base-uncased",
+   "val_ce_recall@10": 0.591,
+   "val_base_recall@10": 0.639,
+   "n_val": 1000
+  },
+  "M2p_b3": {
+   "init": "checkpoints/B3_ft_msmarco_listwise/epoch_3",
+   "val_ce_recall@10": 0.429,
+   "val_base_recall@10": 0.639,
+   "n_val": 1000
+  }
+ },
+ "rule": "higher cross-encoder val R@10 wins; if it beats the bert-base-uncased pilot by less than 0.01, bert-base-uncased",
+ "chosen": "M2p_bert",
+ "chosen_init": "bert-base-uncased"
+}
