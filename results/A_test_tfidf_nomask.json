@@ -26,8 +26,9 @@
   "mask_train": false
  },
  "metrics": {
-  "kaggle_recall@10": null
+  "kaggle_public_recall@10": 0.34736
  },
  "runtime_sec": 38.5,
- "submission": "submissions/A_test_tfidf_nomask.csv"
+ "submission": "submissions/A_test_tfidf_nomask.csv",
+ "val_exp": "A1_tfidf_all"
 }

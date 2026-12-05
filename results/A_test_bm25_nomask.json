@@ -28,8 +28,9 @@
   "mask_train": false
  },
  "metrics": {
-  "kaggle_recall@10": null
+  "kaggle_public_recall@10": 0.48675
  },
  "runtime_sec": 49.7,
- "submission": "submissions/A_test_bm25_nomask.csv"
+ "submission": "submissions/A_test_bm25_nomask.csv",
+ "val_exp": "A6_best_nomask"
 }

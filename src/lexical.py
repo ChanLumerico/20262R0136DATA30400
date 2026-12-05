@@ -47,6 +47,8 @@ class LexConfig:
     query_mode: str = "concat"
     rrf_k: int = 60
     rrf_depth: int = 1000
+    expansion: str = "none"            # none | concat | sum: add train reviews of the same item to its document
+    expansion_weight: float = 1.0      # weight of the review-document BM25 score for expansion="sum"
 
     def as_dict(self) -> dict:
         d = dataclasses.asdict(self)
@@ -58,6 +60,8 @@ class LexConfig:
         if self.query_mode != "per_review_rrf":
             for key in ("rrf_k", "rrf_depth"):
                 d.pop(key)
+        if self.expansion != "sum":
+            d.pop("expansion_weight")
         return d
 
 
@@ -68,20 +72,25 @@ def _identity(tokens):
 class Corpus:
     """Tokenized catalog: one term-count matrix per field over a shared vocabulary."""
 
-    def __init__(self, catalog: list):
+    def __init__(self, catalog: list, extra_vocab_docs: list = None):
+        """extra_vocab_docs: optional token lists (e.g. train reviews) whose terms are added to the vocabulary.
+        Terms absent from the catalog get zero catalog weight, so catalog-only rankings are unchanged."""
         self.item_ids = [c["item_id"] for c in catalog]
         self.index = {item: k for k, item in enumerate(self.item_ids)}
         toks = {f: [tokenize(c.get(f, "")) for c in catalog] for f in FIELDS}
         self.vectorizer = CountVectorizer(analyzer=_identity, dtype=np.float32)
-        self.vectorizer.fit([[t for f in FIELDS for t in toks[f][k]] for k in range(len(catalog))])
+        self.vectorizer.fit([[t for f in FIELDS for t in toks[f][k]] for k in range(len(catalog))] + list(extra_vocab_docs or []))
         self.counts = {f: self.vectorizer.transform(toks[f]).tocsr() for f in FIELDS}
         self.n_docs = len(self.item_ids)
         self.n_vocab = len(self.vectorizer.vocabulary_)
 
+    def transform_tokens(self, token_lists: list) -> sp.csr_matrix:
+        return self.vectorizer.transform(token_lists).tocsr()
+
     def review_counts(self, queries: list) -> sp.csr_matrix:
         """(n*5 x V) count matrix; row 5*i+j is review j of query i. Out-of-vocabulary terms are dropped."""
         assert all(len(q["reviews"]) == N_REVIEWS for q in queries)
-        return self.vectorizer.transform([tokenize(r["text"]) for q in queries for r in q["reviews"]]).tocsr()
+        return self.transform_tokens([tokenize(r["text"]) for q in queries for r in q["reviews"]])
 
 
 def _bm25_idf(C: sp.csr_matrix) -> np.ndarray:
@@ -112,9 +121,14 @@ def topk(S: np.ndarray, k: int):
 
 
 class LexicalRetriever:
-    def __init__(self, corpus: Corpus, cfg: LexConfig):
+    def __init__(self, corpus: Corpus, cfg: LexConfig, review_docs: sp.csr_matrix = None):
+        """review_docs: (n_docs x V) term counts of train reviews per item, required when cfg.expansion != 'none'."""
         if cfg.query_mode not in QUERY_MODES:
             raise ValueError(f"unknown query_mode {cfg.query_mode}")
+        if cfg.expansion not in ("none", "concat", "sum"):
+            raise ValueError(f"unknown expansion {cfg.expansion}")
+        if cfg.expansion != "none" and (cfg.model != "bm25" or review_docs is None):
+            raise ValueError("expansion requires model='bm25' and review_docs")
         self.corpus, self.cfg = corpus, cfg
         mats = [corpus.counts[f] for f in cfg.fields]
         if cfg.model == "tfidf":
@@ -124,6 +138,10 @@ class LexicalRetriever:
             self.tfidf = TfidfTransformer().fit(C)
             W = self.tfidf.transform(C)
         elif cfg.model == "bm25":
+            if cfg.expansion == "concat":
+                if cfg.field_mode != "concat":
+                    raise ValueError("expansion='concat' requires field_mode='concat'")
+                mats = mats + [review_docs]
             if cfg.field_mode == "concat":
                 W = _bm25_doc_weights(functools.reduce(operator.add, mats), cfg.k1, cfg.b)
             elif cfg.field_mode == "sum":
@@ -134,6 +152,8 @@ class LexicalRetriever:
                 raise ValueError(f"unknown field_mode {cfg.field_mode}")
         else:
             raise ValueError(f"unknown model {cfg.model}")
+        if cfg.expansion == "sum":
+            W = W + cfg.expansion_weight * _bm25_doc_weights(review_docs, cfg.k1, cfg.b)
         self.WT = sp.csr_matrix(W.T, dtype=np.float32)
 
     def _weigh_queries(self, Q: sp.csr_matrix) -> sp.csr_matrix:
@@ -144,14 +164,14 @@ class LexicalRetriever:
             Q = self.tfidf.transform(Q)
         return Q
 
-    def score_block(self, R: sp.csr_matrix) -> np.ndarray:
-        """Dense (b x n_docs) scores for a block of b queries given their (b*5 x V) review counts."""
-        b = R.shape[0] // N_REVIEWS
+    def score_block(self, R: sp.csr_matrix, n_rev: int = N_REVIEWS) -> np.ndarray:
+        """Dense (b x n_docs) scores for a block of b queries given their (b*n_rev x V) review counts."""
+        b = R.shape[0] // n_rev
         mode = self.cfg.query_mode
         if mode in ("concat", "binary"):
-            agg = sp.kron(sp.eye(b, format="csr"), np.ones((1, N_REVIEWS)), format="csr").astype(np.float32)
+            agg = sp.kron(sp.eye(b, format="csr"), np.ones((1, n_rev)), format="csr").astype(np.float32)
             return (self._weigh_queries((agg @ R).tocsr()) @ self.WT).toarray()
-        S = (self._weigh_queries(R) @ self.WT).toarray().reshape(b, N_REVIEWS, -1)
+        S = (self._weigh_queries(R) @ self.WT).toarray().reshape(b, n_rev, -1)
         if mode == "per_review_norm":
             return (S / np.maximum(S.max(2, keepdims=True), 1e-9)).sum(1)
         # per_review_rrf: only documents with a positive score contribute
@@ -159,21 +179,21 @@ class LexicalRetriever:
         depth = min(self.cfg.rrf_depth, S.shape[2])
         contrib = 1.0 / (self.cfg.rrf_k + np.arange(1, depth + 1, dtype=np.float32))
         rows = np.arange(b)[:, None]
-        for j in range(N_REVIEWS):
+        for j in range(n_rev):
             idx, sc = topk(S[:, j], depth)
             out[rows, idx] += np.where(sc > 0, contrib[None, :], 0.0)
         return out
 
-    def search(self, R: sp.csr_matrix, k: int = DEPTH, masks: dict = None, batch: int = 256) -> dict:
+    def search(self, R: sp.csr_matrix, k: int = DEPTH, masks: dict = None, batch: int = 256, n_rev: int = N_REVIEWS) -> dict:
         """Return {mask_name: (indices, scores)}; a mask is a boolean array over the catalog (True = excluded)."""
         masks = masks or {"all": None}
         if self.cfg.query_mode.startswith("per_review"):
             batch = max(1, batch // 4)
-        n = R.shape[0] // N_REVIEWS
+        n = R.shape[0] // n_rev
         out = {name: (np.empty((n, k), np.int32), np.empty((n, k), np.float32)) for name in masks}
         for s in range(0, n, batch):
             e = min(n, s + batch)
-            S = self.score_block(R[s * N_REVIEWS:e * N_REVIEWS])
+            S = self.score_block(R[s * n_rev:e * n_rev], n_rev)
             for name, m in masks.items():
                 idx, sc = topk(S if m is None else np.where(m[None, :], -np.inf, S), k)
                 out[name][0][s:e], out[name][1][s:e] = idx, sc
@@ -183,12 +203,22 @@ class LexicalRetriever:
 class Workspace:
     """Data shared across runs: tokenized catalog, validation/test review counts, train-item masks."""
 
-    def __init__(self, limit: int = None):
+    def __init__(self, limit: int = None, train_reviews: bool = False):
+        """train_reviews=True also tokenizes all train reviews: their terms join the vocabulary and
+        R_train (20k*5 x V, train file order) is kept for review-based document expansion."""
         t = time.time()
         catalog, train, test, _ = load_all()
         self.limit = limit
-        self.corpus = Corpus(catalog)
         val_ids = load_split()
+        if train_reviews:
+            train_tok = [tokenize(r["text"]) for q in train for r in q["reviews"]]
+            self.corpus = Corpus(catalog, extra_vocab_docs=train_tok)
+            self.R_train = self.corpus.transform_tokens(train_tok)
+            del train_tok
+            self.train_item_idx = np.array([self.corpus.index[q["item_id"]] for q in train])
+            self.train_is_val = np.array([q["query_id"] in val_ids for q in train])
+        else:
+            self.corpus = Corpus(catalog)
         val = [q for q in train if q["query_id"] in val_ids][:limit]
         self.val_qids = [q["query_id"] for q in val]
         self.val_gold = np.array([self.corpus.index[q["item_id"]] for q in val])
@@ -233,8 +263,9 @@ def run_val(ws: Workspace, cfg: LexConfig, exp_id: str, mask_train: bool = False
     return metrics
 
 
-def run_test(ws: Workspace, cfg: LexConfig, exp_ids: dict, save_cands: bool = False) -> None:
-    """exp_ids maps "nomask"/"mask" to the experiment id of each submission; one scoring pass serves both."""
+def run_test(ws: Workspace, cfg: LexConfig, exp_ids: dict, save_cands: bool = False, val_exps: dict = None) -> None:
+    """exp_ids maps "nomask"/"mask" to the experiment id of each submission; one scoring pass serves both.
+    val_exps optionally maps the same keys to the validation run that matches each submission."""
     t = time.time()
     masks = {name: (ws.mask_test if name == "mask" else None) for name in exp_ids}
     res = LexicalRetriever(ws.corpus, cfg).search(ws.R_test, masks=masks)
@@ -248,7 +279,8 @@ def run_test(ws: Workspace, cfg: LexConfig, exp_ids: dict, save_cands: bool = Fa
         if save_cands and not ws.smoke:
             save_candidates(ws, exp_id, ws.test_qids, idx, sc)
         save_result(exp_id, {**cfg.as_dict(), "split": "test", "mask_train": name == "mask"}, {"kaggle_recall@10": None},
-                    smoke=ws.smoke, runtime_sec=runtime, submission=str(path.relative_to(ROOT)))
+                    smoke=ws.smoke, runtime_sec=runtime, submission=str(path.relative_to(ROOT)),
+                    val_exp=(val_exps or {}).get(name))
         print(f"[{exp_id}] test predictions done ({runtime}s){' [smoke: partial CSV]' if ws.smoke else ''}")
 
 

@@ -119,8 +119,9 @@ def main():
     run("A6", "A6_best_mask", best[1], mask=True, save_cands=True)
 
     # test submissions
-    run_test(ws, best[1], {"nomask": "A_test_bm25_nomask", "mask": "A_test_bm25_mask"}, save_cands=True)
-    run_test(ws, tfidf, {"nomask": "A_test_tfidf_nomask"})
+    run_test(ws, best[1], {"nomask": "A_test_bm25_nomask", "mask": "A_test_bm25_mask"}, save_cands=True,
+             val_exps={"nomask": "A6_best_nomask", "mask": "A6_best_mask"})
+    run_test(ws, tfidf, {"nomask": "A_test_tfidf_nomask"}, val_exps={"nomask": "A1_tfidf_all"})
 
     summary = {"best_config": best[1].as_dict(), "best_from": best[0], "limit": args.limit,
                "total_runtime_sec": round(time.time() - t0, 1), "runs": log}

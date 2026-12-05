@@ -1,0 +1,37 @@
+{
+ "exp_id": "A7_test_zfuse_w1_t5",
+ "time_utc": "2026-12-05T07:43:21+00:00",
+ "git": {
+  "commit": "5e2e1438116030a902522878267e9dc7b25a6fde",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "model": "bm25",
+  "fields": [
+   "title",
+   "store",
+   "features",
+   "description"
+  ],
+  "field_mode": "concat",
+  "field_weights": null,
+  "k1": 3.0,
+  "b": 1.0,
+  "query_mode": "binary",
+  "expansion": "zfuse",
+  "zfuse_w": 1.0,
+  "zfuse_tau": 5.0,
+  "split": "test"
+ },
+ "metrics": {
+  "kaggle_public_recall@10": null
+ },
+ "runtime_sec": 57.0,
+ "submission": "submissions/A7_test_zfuse_w1_t5.csv"
+}

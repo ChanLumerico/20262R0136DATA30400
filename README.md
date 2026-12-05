@@ -33,6 +33,9 @@ To be filled in: `bash scripts/run.sh` will run the full pipeline and write `out
 | `src/metrics.py` | Recall@K and MRR@10 from ranked candidates |
 | `src/lexical.py` | Sparse TF-IDF and BM25 retrievers (single-run CLI) |
 | `src/exp_a.py` | Experiment A driver: lexical baselines, one variable per stage |
+| `src/exp_a7.py` | Experiment A7: train reviews as item evidence (expansion / calibrated fusion) |
+| `src/report_figures.py` | Builds `report/figures/*.png` from `results/*.json` |
+| `report/` | Per-submission notes (what, why, theory, expectation, result) and figures |
 | `scripts/` | Entry-point shell scripts (`exp_a.sh`) |
 | `notebooks/aws.ipynb` | Runner for the SageMaker notebook: sync, run, push results |
 | `results/` | Metrics, configs, and logs of every run (tracked) |

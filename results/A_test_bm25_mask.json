@@ -28,8 +28,9 @@
   "mask_train": true
  },
  "metrics": {
-  "kaggle_recall@10": null
+  "kaggle_public_recall@10": 0.27515
  },
  "runtime_sec": 49.7,
- "submission": "submissions/A_test_bm25_mask.csv"
+ "submission": "submissions/A_test_bm25_mask.csv",
+ "val_exp": "A6_best_mask"
 }

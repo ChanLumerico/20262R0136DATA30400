@@ -1,0 +1,173 @@
+"""Build report figures from results/*.json (aggregate metrics only; no review text is read).
+
+Usage: python -m src.report_figures
+Writes report/figures/*.png
+"""
+import json
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+
+from src.common import RESULTS_DIR, ROOT, set_seed  # noqa: E402
+
+FIG_DIR = ROOT / "report" / "figures"
+BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"  # validated categorical slots 1-3
+GRAY, TEXT, TEXT2, GRID = "#b8b8b8", "#191919", "#666666", "#e6e6e6"
+
+plt.rcParams.update({
+    "font.size": 9, "axes.edgecolor": TEXT2, "axes.labelcolor": TEXT, "xtick.color": TEXT2, "ytick.color": TEXT2,
+    "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.6,
+    "axes.axisbelow": True, "legend.frameon": False, "savefig.dpi": 200, "savefig.bbox": "tight",
+})
+
+
+def load(exp_id):
+    return json.loads((RESULTS_DIR / f"{exp_id}.json").read_text())
+
+
+def fig_a_runs():
+    """All validation runs of experiment A, grouped by stage; selected configs highlighted."""
+    summary = json.loads((RESULTS_DIR / "A_summary.json").read_text())
+    selected = {r["selected"] for r in summary["runs"] if "selected" in r}
+    selected |= {"A1_tfidf_all", "A5_query_binary"}
+    runs = [r for r in summary["runs"] if "exp_id" in r and r["exp_id"] != "A6_best_nomask"]
+    labels = [r["exp_id"] for r in runs][::-1]
+    r10 = [r["metrics"]["recall@10"] for r in runs][::-1]
+    colors = [ORANGE if l == "A6_best_mask" else BLUE if l in selected else GRAY for l in labels]
+    fig, ax = plt.subplots(figsize=(6.4, 7.2))
+    y = np.arange(len(labels))
+    ax.barh(y, r10, color=colors, height=0.7)
+    for yi, v in zip(y, r10):
+        ax.text(v + 0.005, yi, f"{v:.3f}", va="center", fontsize=7, color=TEXT)
+    ax.set_yticks(y, labels, fontsize=7)
+    ax.text(0.005, y[0] - 0.75, "orange: train items masked; rejected on Kaggle (0.275), not a valid proxy",
+            fontsize=7, color=TEXT2, va="top")
+    ax.set_xlabel("Validation Recall@10 (2,000 queries)")
+    ax.set_xlim(0, 0.65)
+    ax.grid(axis="y", visible=False)
+    ax.set_title("Experiment A: every validation run (blue = kept as best of its stage)", fontsize=9, loc="left", color=TEXT)
+    fig.savefig(FIG_DIR / "a_runs.png")
+    plt.close(fig)
+
+
+def fig_a4_grid():
+    """k1 x b heatmap of validation Recall@10, including the one-step extension."""
+    k1s, bs = (0.6, 1.2, 2.0, 3.0), (0.3, 0.6, 0.9, 1.0)
+    grid = np.full((len(k1s), len(bs)), np.nan)
+    for i, k1 in enumerate(k1s):
+        for j, b in enumerate(bs):
+            for prefix in ("A4", "A4ext"):
+                p = RESULTS_DIR / f"{prefix}_k1_{k1}_b_{b}.json"
+                if p.exists():
+                    grid[i, j] = json.loads(p.read_text())["metrics"]["recall@10"]
+    fig, ax = plt.subplots(figsize=(4.2, 3.4))
+    im = ax.imshow(grid, cmap="Blues", origin="lower", vmin=np.nanmin(grid) - 0.03, vmax=np.nanmax(grid))
+    for i in range(len(k1s)):
+        for j in range(len(bs)):
+            v = grid[i, j]
+            dark = v > np.nanmin(grid) + 0.6 * (np.nanmax(grid) - np.nanmin(grid))
+            ax.text(j, i, f"{v:.3f}", ha="center", va="center", fontsize=8, color="white" if dark else TEXT)
+    ax.add_patch(plt.Rectangle((-0.5, -0.5), 3, 3, fill=False, ec=TEXT2, lw=1.2, ls="--"))
+    ax.set_xticks(range(len(bs)), [str(b) for b in bs])
+    ax.set_yticks(range(len(k1s)), [str(k) for k in k1s])
+    ax.set_xlabel("b (length normalization)")
+    ax.set_ylabel("k1 (term-frequency saturation)")
+    ax.grid(False)
+    ax.set_title("BM25 k1 x b, val Recall@10\n(dashed box = original 3x3 grid; outer row/column = extension)", fontsize=8, loc="left", color=TEXT)
+    fig.colorbar(im, ax=ax, shrink=0.8)
+    fig.savefig(FIG_DIR / "a4_grid.png")
+    plt.close(fig)
+
+
+def fig_recall_curve():
+    """Recall@k for k = 1..1000 from per-query gold ranks."""
+    series = [("A1_tfidf_all", "TF-IDF (A1)", AQUA), ("A2_bm25_all", "BM25 default (A2)", ORANGE),
+              ("A6_best_nomask", "BM25 best (A5/A6)", BLUE)]
+    ks = np.unique(np.logspace(0, 3, 60).astype(int))
+    fig, ax = plt.subplots(figsize=(5.2, 3.4))
+    for exp_id, label, color in series:
+        ranks = np.array(list(load(exp_id)["gold_rank"].values()))
+        rec = [np.mean((ranks >= 0) & (ranks < k)) for k in ks]
+        ax.plot(ks, rec, color=color, lw=2, label=f"{label}: R@10 {load(exp_id)['metrics']['recall@10']:.3f}")
+    ax.axvline(10, color=TEXT2, lw=0.8, ls=":")
+    ax.text(10.5, 0.05, "k = 10 (metric)", fontsize=7, color=TEXT2)
+    ax.set_xscale("log")
+    ax.set_xlabel("k (candidates kept)")
+    ax.set_ylabel("Validation Recall@k")
+    ax.set_ylim(0, 1)
+    ax.legend(loc="upper left", fontsize=8)
+    ax.set_title("Lexical retrieval: recall as the candidate list grows", fontsize=9, loc="left", color=TEXT)
+    fig.savefig(FIG_DIR / "recall_curve.png")
+    plt.close(fig)
+
+
+def fig_val_vs_kaggle():
+    """Local validation vs Kaggle public score for every scored submission."""
+    pts = []
+    for p in sorted(RESULTS_DIR.glob("*_test_*.json")):
+        d = json.loads(p.read_text())
+        kag = d["metrics"].get("kaggle_public_recall@10")
+        if kag is None or "val_exp" not in d:
+            continue
+        pts.append((d["exp_id"], load(d["val_exp"])["metrics"]["recall@10"], kag))
+    if not pts:
+        return
+    fig, ax = plt.subplots(figsize=(4.4, 4.0))
+    lim = (0.2, 0.65)
+    ax.plot(lim, lim, color=TEXT2, lw=0.8, ls="--")
+    ax.text(0.57, 0.6, "val = Kaggle", fontsize=7, color=TEXT2, rotation=40)
+    for exp_id, v, k in pts:
+        masked = "mask" in exp_id and "nomask" not in exp_id
+        ax.scatter(v, k, s=60, color=ORANGE if masked else BLUE, marker="s" if masked else "o", edgecolor="white", lw=1.5, zorder=3)
+        ax.annotate(exp_id.replace("_test", ""), (v, k), xytext=(6, -3), textcoords="offset points", fontsize=7, color=TEXT)
+    ax.set_xlim(*lim)
+    ax.set_ylim(*lim)
+    ax.set_xlabel("Local validation Recall@10")
+    ax.set_ylabel("Kaggle public Recall@10")
+    ax.set_title("Validation tracks Kaggle, except the train-masking A/B\n(circle = unmasked, square = masked)", fontsize=8, loc="left", color=TEXT)
+    fig.savefig(FIG_DIR / "val_vs_kaggle.png")
+    plt.close(fig)
+
+
+def fig_a7_tradeoff():
+    """A7: V1 (gold not expanded) vs V2 (gold expanded) validation Recall@10."""
+    table = json.loads((RESULTS_DIR / "A7_summary.json").read_text())["table"]
+    fig, ax = plt.subplots(figsize=(5.0, 4.2))
+    for m in np.arange(0.25, 0.5, 0.05):
+        xs = np.linspace(0, 0.6, 50)
+        ax.plot(xs, 2 * m - xs, color=GRID, lw=0.8, zorder=1)
+        ax.text(min(2 * m - 0.36, 0.55), 0.36, f"mean {m:.2f}", fontsize=6, color=TEXT2, rotation=-45)
+    fam = {"none": ("no expansion", TEXT, "D"), "naive": ("naive expansion (concat / sum)", ORANGE, "s"),
+           "zfuse": ("calibrated z-fusion", BLUE, "o")}
+    seen = set()
+    for name, r in table.items():
+        f = "none" if name == "none" else ("zfuse" if name.startswith("zfuse") else "naive")
+        label, color, marker = fam[f]
+        ax.scatter(r["V1"]["recall@10"], r["V2"]["recall@10"], s=40, color=color, marker=marker, edgecolor="white", lw=1.2,
+                   zorder=3, label=None if f in seen else label)
+        seen.add(f)
+        if name in ("none", "concat", "sum_w2", "zfuse_w1_t5", "zfuse_w0.5_t5", "zfuse_w1_t2"):
+            ax.annotate(name, (r["V1"]["recall@10"], r["V2"]["recall@10"]), xytext=(5, 3), textcoords="offset points", fontsize=7, color=TEXT)
+    ax.set_xlim(-0.02, 0.55)
+    ax.set_ylim(0.35, 0.58)
+    ax.set_xlabel("V1 Recall@10 (gold item has no train reviews)")
+    ax.set_ylabel("V2 Recall@10 (gold item has train reviews)")
+    ax.legend(loc="upper right", fontsize=7)
+    ax.set_title("A7: review expansion helps when the gold has reviews,\nhurts when it does not", fontsize=8, loc="left", color=TEXT)
+    fig.savefig(FIG_DIR / "a7_tradeoff.png")
+    plt.close(fig)
+
+
+def main():
+    set_seed(42)
+    FIG_DIR.mkdir(parents=True, exist_ok=True)
+    for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff):
+        f()
+        print(f"built {f.__name__}")
+
+
+if __name__ == "__main__":
+    main()
