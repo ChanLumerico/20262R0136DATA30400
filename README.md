@@ -26,8 +26,14 @@ To be filled in: `bash scripts/run.sh` will run the full pipeline and write `out
 
 | Path | Contents |
 |---|---|
-| `src/common.py` | Seeding, data loading, submission writer |
-| `scripts/` | Entry-point shell scripts |
+| `src/common.py` | Seeding, data loading, validation split loader, result logging, submission writer |
+| `src/eda.py` | Exploratory data analysis → `results/eda.json` |
+| `src/split.py` | Fixed 18k/2k validation split (stratified by category) → `results/split_val.json` |
+| `src/text.py` | Text cleaning (HTML, media markup) and tokenization |
+| `src/metrics.py` | Recall@K and MRR@10 from ranked candidates |
+| `src/lexical.py` | Sparse TF-IDF and BM25 retrievers (single-run CLI) |
+| `src/exp_a.py` | Experiment A driver: lexical baselines, one variable per stage |
+| `scripts/` | Entry-point shell scripts (`exp_a.sh`) |
 | `notebooks/aws.ipynb` | Runner for the SageMaker notebook: sync, run, push results |
 | `results/` | Metrics, logs, and submission CSVs (tracked) |
 | `llm_logs/` | All GPT-4o mini prompts and outputs, if any are used |

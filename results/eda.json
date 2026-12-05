@@ -1,0 +1,333 @@
+{
+ "sizes": {
+  "catalog": 50000,
+  "train": 20000,
+  "test": 19858,
+  "taxonomy": 500
+ },
+ "keys": {
+  "catalog": [
+   "description",
+   "features",
+   "item_id",
+   "store",
+   "title"
+  ],
+  "train": [
+   "category_path",
+   "item_id",
+   "query_id",
+   "reviews"
+  ],
+  "test": [
+   "query_id",
+   "reviews"
+  ],
+  "review": [
+   "helpful_vote",
+   "rating",
+   "text",
+   "timestamp",
+   "verified_purchase"
+  ]
+ },
+ "catalog_types": {
+  "title": {
+   "str": 50000
+  },
+  "store": {
+   "str": 50000
+  },
+  "features": {
+   "str": 50000
+  },
+  "description": {
+   "str": 50000
+  }
+ },
+ "catalog_empty_rate": {
+  "title": 0.0,
+  "store": 0.0006,
+  "features": 0.0246,
+  "description": 0.3967
+ },
+ "catalog_len_words": {
+  "title": {
+   "p50": 19,
+   "p90": 30,
+   "p99": 35,
+   "mean": 18.6,
+   "max": 92
+  },
+  "store": {
+   "p50": 1,
+   "p90": 2,
+   "p99": 4,
+   "mean": 1.4,
+   "max": 11
+  },
+  "features": {
+   "p50": 115,
+   "p90": 250,
+   "p99": 366,
+   "mean": 127.0,
+   "max": 726
+  },
+  "description": {
+   "p50": 29,
+   "p90": 196,
+   "p99": 336,
+   "mean": 67.2,
+   "max": 3255
+  }
+ },
+ "catalog_all_meta_len": {
+  "p50": 196,
+  "p90": 384,
+  "p99": 607,
+  "mean": 214.2,
+  "max": 3320
+ },
+ "catalog_only_title": 0.0,
+ "duplicate_titles": {
+  "distinct": 50000,
+  "items_sharing_a_title": 0,
+  "top": [
+   [
+    "lucas films 2-pack star wars collage pillowcase",
+    1
+   ],
+   [
+    "harper & bright designs house bunk beds with slide and stairs, twin over twin bunk bed with guardrail and roof, wood bunk bed frame for kids, teens, girls & boys (new, espresso)",
+    1
+   ],
+   [
+    "badenbach 30 set 4\" clear candy apple boxes with hole, candy apple kit supplies containers with 30 pcs 7\" thick sticks and 35.5\" self-adhesive rhinestone stickers",
+    1
+   ]
+  ]
+ },
+ "stores": {
+  "distinct": 23550,
+  "top": [
+   [
+    "Wilton",
+    177
+   ],
+   [
+    "Pinzon",
+    161
+   ],
+   [
+    "Generic",
+    160
+   ],
+   [
+    "Cuisinart",
+    155
+   ],
+   [
+    "Norpro",
+    144
+   ]
+  ]
+ },
+ "reviews_per_instance": {
+  "train": {
+   "5": 20000
+  },
+  "test": {
+   "5": 19858
+  }
+ },
+ "train_review_len_words": {
+  "p50": 49,
+  "p90": 160,
+  "p99": 412,
+  "mean": 75.7,
+  "max": 3123
+ },
+ "train_query_len_words": {
+  "p50": 290,
+  "p90": 714,
+  "p99": 1546,
+  "mean": 378.5,
+  "max": 7032
+ },
+ "train_rating": {
+  "3.0": 8426,
+  "5.0": 59836,
+  "2.0": 5932,
+  "1.0": 12289,
+  "4.0": 13517
+ },
+ "train_verified_rate": 0.891,
+ "train_html_or_media_tag_rate": 0.197,
+ "test_review_len_words": {
+  "p50": 51,
+  "p90": 168,
+  "p99": 453,
+  "mean": 79.3,
+  "max": 3659
+ },
+ "test_query_len_words": {
+  "p50": 297,
+  "p90": 763,
+  "p99": 1685,
+  "mean": 396.6,
+  "max": 5459
+ },
+ "test_rating": {
+  "3.0": 8384,
+  "4.0": 13634,
+  "5.0": 58465,
+  "1.0": 12945,
+  "2.0": 5862
+ },
+ "test_verified_rate": 0.89,
+ "test_html_or_media_tag_rate": 0.206,
+ "H1": {
+  "catalog_ids_unique": true,
+  "train_items_distinct": 20000,
+  "train_items_all_in_catalog": true,
+  "catalog_items_not_in_train": 30000,
+  "test_instances": 19858,
+  "slack_if_test_disjoint_from_train": 10142
+ },
+ "train_item_position_deciles": [
+  2043,
+  2007,
+  1982,
+  2011,
+  1964,
+  1978,
+  2018,
+  1979,
+  1985,
+  2033
+ ],
+ "review_text_overlap_train_test": 0,
+ "categories": {
+  "distinct_in_train": 500,
+  "all_in_taxonomy": true,
+  "taxonomy_unused": 0,
+  "per_cat": {
+   "p50": 20,
+   "p90": 190,
+   "p99": 190,
+   "mean": 40,
+   "max": 190
+  },
+  "min": 20,
+  "depths": {
+   "4": 500
+  },
+  "top_level": {
+   "Bath": 26,
+   "Bedding": 12,
+   "Dinnerware & Serveware": 1,
+   "Event & Party Supplies": 3,
+   "Furniture": 44,
+   "Heating, Cooling & Air Quality": 14,
+   "Home Décor Products": 73,
+   "Kids' Home Store": 1,
+   "Kitchen & Dining": 295,
+   "Pinzon by Amazon": 2,
+   "Small Appliance Parts & Accessories": 4,
+   "Storage & Organization": 15,
+   "Vacuums & Floor Care": 10
+  },
+  "top": [
+   [
+    "Kitchen & Dining > Dining & Entertaining > Glassware & Drinkware > Cups, Mugs, & Saucers",
+    190
+   ],
+   [
+    "Home Décor Products > Home Décor Accents > Decorative Accessories > Decorative Signs & Plaques",
+    190
+   ],
+   [
+    "Kitchen & Dining > Dining & Entertaining > Glassware & Drinkware > Wine & Champagne Glasses",
+    190
+   ]
+  ],
+  "bottom": [
+   [
+    "Kitchen & Dining > Bakeware > Pie, Tart & Quiche Pans > Pie Pans",
+    20
+   ],
+   [
+    "Kitchen & Dining > Storage & Organization > Racks & Holders > Kitchen Towel Hooks",
+    20
+   ],
+   [
+    "Kitchen & Dining > Kitchen Utensils & Gadgets > Kitchen Knives & Accessories > Cleavers",
+    20
+   ]
+  ]
+ },
+ "train_store_name_in_reviews_rate": 0.178,
+ "train_mean_title_token_coverage_in_reviews": 0.461,
+ "instruction_like_hits": {
+  "train": 5,
+  "test": 2
+ },
+ "instruction_like_locations": [
+  {
+   "source": "train",
+   "id": "TR01992",
+   "review_idx": 4,
+   "patterns": [
+    "ignore_instructions"
+   ]
+  },
+  {
+   "source": "train",
+   "id": "TR02686",
+   "review_idx": 1,
+   "patterns": [
+    "prompt_instruction"
+   ]
+  },
+  {
+   "source": "train",
+   "id": "TR12308",
+   "review_idx": 2,
+   "patterns": [
+    "ignore_instructions"
+   ]
+  },
+  {
+   "source": "train",
+   "id": "TR15640",
+   "review_idx": 1,
+   "patterns": [
+    "ignore_instructions"
+   ]
+  },
+  {
+   "source": "train",
+   "id": "TR19737",
+   "review_idx": 1,
+   "patterns": [
+    "ignore_instructions"
+   ]
+  },
+  {
+   "source": "test",
+   "id": "TE01424",
+   "review_idx": 4,
+   "patterns": [
+    "ignore_instructions"
+   ]
+  },
+  {
+   "source": "test",
+   "id": "TE16820",
+   "review_idx": 3,
+   "patterns": [
+    "ignore_instructions"
+   ]
+  }
+ ]
+}

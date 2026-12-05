@@ -1,6 +1,7 @@
 numpy
 pandas
 tqdm
-rank_bm25
+scipy
+scikit-learn
 torch
 transformers
