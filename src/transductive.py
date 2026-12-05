@@ -19,6 +19,7 @@ and the same query count as test. The gain is measured on random subsets of 2k, 
 it grows with the number of competing queries; val (2,000 queries, fused C1 scores) is reported too.
 Main method for test: CSLS followed by capacity Sinkhorn (CSLS removes the scorer's hubness bias, the capacity
 constraint then removes the remaining collisions); CSLS alone is written too as the ablation.
+Test mode also saves the main method's re-ranked top-K list to results/cands/T1_test_*.npz (input of the M2 re-ranker).
 Usage: python -m src.transductive testbed
        python -m src.transductive test [--cands C2_test_B3_a0.2_w0.3_t4] [--calib C1_B3_alpha0.2]
 """
@@ -103,11 +104,15 @@ def shared_top1(idx: np.ndarray) -> float:
 METHODS = ("sinkhorn", "csls", "csls_sinkhorn")
 
 
-def rerankings(idx, S, beta, beta_csls) -> dict:
-    """Re-ranked candidate lists of every method; the pool is the query set passed in."""
+def method_scores(idx, S, beta, beta_csls) -> dict:
+    """Score of every candidate under each method (aligned with idx); the pool is the query set passed in."""
     C = csls(idx, S)
-    return {"base": idx, "sinkhorn": rerank(idx, sinkhorn(idx, S, beta)[0]), "csls": rerank(idx, C),
-            "csls_sinkhorn": rerank(idx, sinkhorn(idx, C, beta_csls)[0])}
+    return {"base": S, "sinkhorn": sinkhorn(idx, S, beta)[0], "csls": C, "csls_sinkhorn": sinkhorn(idx, C, beta_csls)[0]}
+
+
+def rerankings(idx, S, beta, beta_csls) -> dict:
+    """Re-ranked candidate lists of every method."""
+    return {m: rerank(idx, v) for m, v in method_scores(idx, S, beta, beta_csls).items()}
 
 
 def evaluate(idx, S, gold, beta, beta_csls) -> dict:
@@ -192,13 +197,17 @@ def test(cands: str, calib: str):
     beta, beta_csls = fit_beta(vs, vi, vg), fit_beta(csls(vi, vs), vi, vg)
     d = np.load(RESULTS_DIR / "cands" / f"{cands}.npz")
     qids, idx, S = d["query_ids"].tolist(), d["item_idx"].astype(np.int64), d["scores"].astype(np.float64)
-    ranked = rerankings(idx, S, beta, beta_csls)
+    scores = method_scores(idx, S, beta, beta_csls)
     catalog, _, test_q, _ = load_all()
     ids = [c["item_id"] for c in catalog]
     pos = {q: i for i, q in enumerate(qids)}
     for m in TEST_METHODS:
-        new = ranked[m]
+        order = np.argsort(-scores[m], axis=1, kind="stable")
+        new = np.take_along_axis(idx, order, 1)
         name = f"T1_test_{cands.replace('_test', '')}_{m}"
+        if m == TEST_METHODS[0]:  # the main method's re-ranked top-K list: candidates for a later re-ranker
+            np.savez_compressed(RESULTS_DIR / "cands" / f"{name}.npz", query_ids=np.array(qids), item_idx=new.astype(np.int32),
+                                scores=np.take_along_axis(scores[m], order, 1).astype(np.float16))
         preds = {q["query_id"]: [ids[j] for j in new[pos[q["query_id"]], :TOP_K]] for q in test_q}
         path = SUBMISSION_DIR / f"{name}.csv"
         write_submission(preds, test_q, set(ids), path)
@@ -207,9 +216,11 @@ def test(cands: str, calib: str):
                 "distinct_top1_before": len(set(idx[:, 0].tolist())), "distinct_top1_after": len(set(new[:, 0].tolist())),
                 "top1_changed": round(float(np.mean(idx[:, 0] != new[:, 0])), 4),
                 "top10_overlap_mean": round(float(overlap.mean() / TOP_K), 4), "top10_set_changed": round(float(np.mean(overlap < TOP_K)), 4)}
+        prev = RESULTS_DIR / f"{name}.json"  # a re-run keeps a Kaggle score already recorded for the same file
+        kaggle = json.loads(prev.read_text())["metrics"].get("kaggle_public_recall@10") if prev.exists() else None
         save_result(name, {"base_submission": cands, "method": m, "pool": "all test queries (top-100 each)", "csls_k": CSLS_K,
                            "beta": round(beta, 4), "beta_csls": round(beta_csls, 4), "beta_calibrated_on": f"{calib}_val (MLE of the gold)",
-                           "K": int(idx.shape[1])}, {"kaggle_public_recall@10": None}, submission=str(path.relative_to(ROOT)),
+                           "K": int(idx.shape[1])}, {"kaggle_public_recall@10": kaggle}, submission=str(path.relative_to(ROOT)),
                     diagnostics=diag, runtime_sec=round(time.time() - t0, 1))
         print(f"[{name}] {json.dumps(diag)}")
 

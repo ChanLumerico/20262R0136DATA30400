@@ -45,6 +45,8 @@ To be filled in: `bash scripts/run.sh` will run the full pipeline and write `out
 | `src/analysis_c.py` | Fit of Kaggle vs validation scenarios for the fusion submissions |
 | `src/fusion_c3.py` | Experiment C3: adds the dense review route to the best C2 fusion (runs locally on CPU) |
 | `src/transductive.py` | Experiment T1: transductive re-ranking of test candidates (CSLS hubness correction, capacity-constrained Sinkhorn) and its density-matched BM25 testbed |
+| `src/rerank.py` | Experiment M2: cross-encoder re-ranker (hard negatives, listwise training, scoring of val/test candidate lists, pilot rule for the initialization) |
+| `notebooks/aws_M2_reranker.ipynb` | One-click AWS run for M2: smoke test, hard negatives, two initialization pilots, full cross-encoder, push |
 | `src/analysis_c3.py` | C3 diagnostics: exact duplicate reviews and truncation of review concatenations (aggregates only) |
 | `report/` | Per-submission notes (what, why, theory, expectation, result) and figures |
 | `scripts/` | Entry-point shell scripts (`exp_a.sh`) |
