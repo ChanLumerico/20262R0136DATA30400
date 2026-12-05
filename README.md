@@ -35,6 +35,9 @@ To be filled in: `bash scripts/run.sh` will run the full pipeline and write `out
 | `src/exp_a.py` | Experiment A driver: lexical baselines, one variable per stage |
 | `src/exp_a7.py` | Experiment A7: train reviews as item evidence (expansion / calibrated fusion) |
 | `src/report_figures.py` | Builds `report/figures/*.png` from `results/*.json` |
+| `src/analysis_a7.py` | Aggregate analysis of review-match scores (share of test golds that are train items) |
+| `src/dense.py` | Dense bi-encoder: zero-shot retrieval and fine-tuning (model given by name; `tiny-random` for smoke tests) |
+| `notebooks/aws_B_dense.ipynb` | One-click AWS run for experiment B (setup, checks, B1–B3, push) |
 | `report/` | Per-submission notes (what, why, theory, expectation, result) and figures |
 | `scripts/` | Entry-point shell scripts (`exp_a.sh`) |
 | `notebooks/aws.ipynb` | Runner for the SageMaker notebook: sync, run, push results |
