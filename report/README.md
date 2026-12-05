@@ -23,7 +23,7 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 10 | `C2_test_B3_a0.2_w0.1_t5.csv` | #09 + train-review route (w=0.1, τ=5) | 0.6438‡ | **0.67247** | [09](subs/09_C_fusion.md) |
 | 11 | `C2_test_B3_a0.2_w0.2_t5.csv` | #09 + train-review route (w=0.2, τ=5) | 0.6420‡ | **0.68456** | [09](subs/09_C_fusion.md) |
 | 12 | `C2_test_B3_a0.2_w0.2_t4.csv` | review route (w=0.2, τ=4), Kaggle–val fit 예측 0.702 | 0.6382‡ | **0.69191** | [09](subs/09_C_fusion.md) |
-| 13 | `C2_test_B3_a0.2_w0.3_t4.csv` | review route (w=0.3, τ=4), fit 예측 0.698 | 0.6175‡ | **0.69392** (best) | [09](subs/09_C_fusion.md) |
+| 13 | `C2_test_B3_a0.2_w0.3_t4.csv` | review route (w=0.3, τ=4), fit 예측 0.698 | 0.6175‡ | **0.69392** | [09](subs/09_C_fusion.md) |
 | 14 | `C2_test_B3_a0.2_w0.3_t3.csv` | review route (w=0.3, τ=3), fit 예측 0.723 (먼 외삽) | 0.5920‡ | **0.68657** | [09](subs/09_C_fusion.md) |
 | 15 | `B3all_ft_msmarco_listwise.csv` | B3 설정으로 train 20k 전부 학습 (최종 dense 모델). Dense review route(DR) 후보도 함께 생성 | – (val 학습에 사용) | pending | [15](subs/15_B3all_dense_review.md) |
 | 16 | `C3_test_B3_cos_r0t0_d0.75t4.csv` | C2 best에서 lexical review 경로를 dense review route로 대체 (w=0.75, τ=4), 사전 규칙의 primary | 0.6230‡ | **0.67912** | [16](subs/16_C3_dense_review_fusion.md) |
@@ -31,10 +31,13 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 18 | `C3_test_B3_cos_r0t0_d0.2t4.csv` | #16과 같고 w=0.2 (conservative) | 0.6410‡ | **0.66804** | [16](subs/16_C3_dense_review_fusion.md) |
 | 19 | `C3_test_B3all_cos_r0t0_d0.75t4.csv` | #16의 dense와 DR을 B3all로 교체 | –§ | **0.67982** | [16](subs/16_C3_dense_review_fusion.md) |
 | 20 | `C3_test_B3all_cos_r0t0_d0.5t4.csv` | #17의 dense와 DR을 B3all로 교체 | –§ | 미제출 | [16](subs/16_C3_dense_review_fusion.md) |
+| 21 | `T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn.csv` | #13의 top-100을 test query 전체와 함께 다시 정렬: CSLS(hub 보정) → capacity Sinkhorn(상품 하나는 최대 한 query의 정답). 기대 약 0.72 | +0.0075¶ | **0.72665** (best) | [21](subs/21_T1_transductive.md) |
+| 22 | `T1_test_C2_B3_a0.2_w0.3_t4_csls.csv` | #21에서 CSLS만 (capacity 제약의 기여를 보는 ablation). 기대 약 0.717 | +0.0075¶ | **0.72252** | [21](subs/21_T1_transductive.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
 ‡ V1과 V2\*의 평균. V2\*는 dense와 BM25에는 review 5개를, review 경로에만 review 0–2번을 쓴다. 노트 09 참조.
+¶ C1 val(2,000 query)에서의 변화량. Test 규모(19,858 query)의 효과는 val로 잴 수 없어서 BM25 testbed(train query 20,000개)로 쟀다. 노트 21 참조.
 § B3all은 val 상품을 학습에 썼으므로 validation이 불가능하다. Hyperparameter는 B3로 검증한 값을 그대로 쓴다.
 
 ## Figures
@@ -49,6 +52,7 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | ![](figures/b3_training.png) | B3 fine-tuning의 epoch별 validation recall (zero-shot, BM25 기준선 포함) |
 | ![](figures/c_fusion.png) | C1 BM25 가중치 α 곡선과 RRF, C2 review 경로의 비용(V1)과 이득(V2\*) |
 | ![](figures/c_kaggle_fit.png) | Review 경로의 세기(V2\* − V1)에 따른 Kaggle 점수. 제출 전에 적어 둔 직선 fit 예측(속이 빈 점)과 실제 값 |
+| ![](figures/t1_transductive.png) | T1: pool(함께 보는 query 수)이 커질수록 transductive re-ranking의 이득이 커진다(BM25 testbed). 오른쪽은 top-1 공유율 대비 고친 오류 비율과 test의 위치 |
 | ![](figures/c3_fusion.png) | C3: lexical review 경로(C2 grid), lexical + dense review route, dense review route로 대체한 경우의 V1(비용) 대 V2\*(이득) |
 
 ## 현재까지의 결론
@@ -66,3 +70,8 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 11. 그러나 Kaggle에서는 review 경로를 더할수록 좋았다 (0.650 → 0.672 → 0.685). Kaggle − V1 = a + q(V2\* − V1)로 맞추면 q = 1.17 > 1이다. 즉 V2\*도 test의 review 경로 이득을 과소평가한다. 이 경로는 validation만으로는 고를 수 없고, Kaggle을 보조 신호로 쓴다 (public overfitting 위험을 감수).
 12. Review 경로의 Kaggle 이득은 포화한다. 직선 fit이 0.723을 예측한 가장 공격적인 설정(w=0.3, τ=3)은 0.687이었고, 최선은 w=0.3, τ=4의 0.694다. Validation은 방향을 알려 주지만 최적 세기는 알려 주지 못한다. 이 축에 public 제출을 6개 썼으므로, 이후 선택에서는 제출 수를 아낀다.
 13. Dense review route(DR, train 상품의 review 묶음을 B3로 인코딩해 query와 비교)로 lexical review 경로를 대체하면 validation에서는 base를 넘었지만, Kaggle에서는 0.668–0.680으로 base(0.694)보다 낮았다(**실패**). Validation에서 같은 위치의 lexical 설정보다 Kaggle이 0.014 낮다. Exact duplicate review는 없었다(가설 기각). 대신 test에서는 review 묶음의 1/3이 512 token을 넘어 잘리지만, V2\*에서는 5–15%만 잘린다. 그래서 V2\*가 dense 방법을 test보다 유리하게 잰다(간접 증거).
+14. **Test query 전체를 함께 보는 transductive re-ranking(T1)으로 0.694 → 0.727 (+0.033, best).**
+    - 진단: test에서는 query의 56%가 다른 query와 같은 상품을 1위로 뽑았다(val 7.5%). 정답 상품은 서로 다르므로 이 충돌은 대부분 오답이다.
+    - 방법: CSLS(hub 보정) → capacity Sinkhorn(상품 하나는 최대 한 query의 정답).
+    - 검증: test와 규모가 같은 BM25 testbed(train query 20,000개)에서 효과를 확인했다. 제출 전 예측 범위 0.715–0.730 안에 들어왔다.
+    - Capacity 제약만의 기여는 +0.004였다. 이는 test 정답이 서로 다르다는 전제를 지지한다.

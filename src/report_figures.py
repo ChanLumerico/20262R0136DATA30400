@@ -344,10 +344,55 @@ def fig_c3():
     plt.close(fig)
 
 
+def fig_t1():
+    """T1 transductive re-ranking: gain vs pool size (BM25 testbed) and share of errors fixed vs collision rate."""
+    if not (RESULTS_DIR / "T1_testbed.json").exists():
+        return
+    m = load("T1_testbed")["metrics"]
+    bm, val = m["bm25_train"]["curve"], m["val_C1"]["curve"]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(8.6, 3.5))
+    n = np.array([int(k) for k in bm])
+    for key, color, label in (("csls_sinkhorn", BLUE, "CSLS then capacity Sinkhorn"), ("csls", AQUA, "CSLS"), ("sinkhorn", ORANGE, "capacity Sinkhorn")):
+        g = np.array([bm[k][f"{key}_gain@10"] for k in bm]) * 100
+        a1.plot(n, g, color=color, lw=2, marker="o", ms=5, mec="white", mew=1.2, label=label)
+        a1.annotate(f"{g[-1]:+.1f}", (n[-1], g[-1]), xytext=(5, -3), textcoords="offset points", fontsize=7, color=TEXT)
+    a1.axvline(19858, color=TEXT2, lw=0.8, ls=":")
+    a1.text(18300, 0.1, "test size (19,858)", fontsize=7, color=TEXT2, ha="right", va="bottom", rotation=90)
+    a1.set_xscale("log")
+    a1.set_xlabel("Queries in the pool (golds distinct)")
+    a1.set_ylabel("Recall@10 gain over BM25 (points)")
+    a1.legend(fontsize=7, loc="upper left")
+    a1.set_title("BM25 on train queries: the gain grows with the pool", fontsize=8, loc="left", color=TEXT)
+    for curve, color, label in ((bm, BLUE, "BM25, train queries"), (val, ORANGE, "fused C1, val queries")):
+        x = [curve[k]["base_shared_top1"] for k in curve]
+        y = [100 * curve[k]["csls_sinkhorn_gain@10"] / (1 - curve[k]["base_recall@10"]) for k in curve]
+        a2.plot(x, y, color=color, lw=2, marker="o", ms=5, mec="white", mew=1.2, label=label)
+    t1 = sorted(RESULTS_DIR.glob("T1_test_*_csls_sinkhorn.json"))
+    if t1:
+        d = json.loads(t1[0].read_text())
+        xs = d["diagnostics"]["shared_top1_before"]
+        a2.axvline(xs, color=TEXT2, lw=0.8, ls=":")
+        a2.text(xs, 1.0, f" test: {xs:.0%} share\n their top-1", fontsize=7, color=TEXT2, ha="right", va="bottom")
+        kag, base = d["metrics"].get("kaggle_public_recall@10"), load(d["config"]["base_submission"]).get("metrics", {}).get("kaggle_public_recall@10") \
+            if (RESULTS_DIR / f"{d['config']['base_submission']}.json").exists() else None
+        if kag is not None and base:
+            yk = 100 * (kag - base) / (1 - base)
+            a2.scatter(xs, yk, s=70, color=TEXT, marker="D", edgecolor="white", lw=1.5, zorder=4)
+            a2.annotate(f"test on Kaggle: {base:.3f} -> {kag:.3f}", (xs, yk), xytext=(0.28, 12.0), textcoords="data",
+                        fontsize=7, color=TEXT, ha="left", va="center", arrowprops=dict(arrowstyle="-", color=TEXT2, lw=0.6))
+    a2.set_xlabel("Queries whose top-1 item is shared (base ranking)")
+    a2.set_ylabel("Share of misses fixed (% of 1 - R@10)")
+    a2.legend(fontsize=7, loc="upper left")
+    a2.set_title("CSLS then Sinkhorn: errors fixed vs collision rate", fontsize=8, loc="left", color=TEXT)
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "t1_transductive.png")
+    plt.close(fig)
+
+
 def main():
     set_seed(42)
     FIG_DIR.mkdir(parents=True, exist_ok=True)
-    for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff, fig_b_training, fig_c_fusion, fig_c_kaggle_fit, fig_c3):
+    for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff, fig_b_training, fig_c_fusion, fig_c_kaggle_fit, fig_c3, fig_t1):
         f()
         print(f"built {f.__name__}")
 

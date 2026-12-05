@@ -1,0 +1,38 @@
+{
+  "exp_id": "T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn",
+  "time_utc": "2026-12-05T15:41:39+00:00",
+  "git": {
+    "commit": "7c7c71068a37bd34df60d520ee0f52a1a87c60c5",
+    "dirty": false
+  },
+  "data_md5": {
+    "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+    "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+    "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+    "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+  },
+  "config": {
+    "base_submission": "C2_test_B3_a0.2_w0.3_t4",
+    "method": "csls_sinkhorn",
+    "pool": "all test queries (top-100 each)",
+    "csls_k": 10,
+    "beta": 2.7035,
+    "beta_csls": 1.4506,
+    "beta_calibrated_on": "C1_B3_alpha0.2_val (MLE of the gold)",
+    "K": 100
+  },
+  "metrics": {
+    "kaggle_public_recall@10": 0.72665
+  },
+  "submission": "submissions/T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn.csv",
+  "diagnostics": {
+    "shared_top1_before": 0.5613,
+    "shared_top1_after": 0.3083,
+    "distinct_top1_before": 12473,
+    "distinct_top1_after": 16593,
+    "top1_changed": 0.3761,
+    "top10_overlap_mean": 0.7017,
+    "top10_set_changed": 0.966
+  },
+  "runtime_sec": 3.8
+}
