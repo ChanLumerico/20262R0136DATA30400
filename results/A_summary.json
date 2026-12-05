@@ -1,0 +1,772 @@
+{
+ "best_config": {
+  "model": "bm25",
+  "fields": [
+   "title",
+   "store",
+   "features",
+   "description"
+  ],
+  "field_mode": "concat",
+  "field_weights": null,
+  "k1": 3.0,
+  "b": 1.0,
+  "query_mode": "binary"
+ },
+ "best_from": "A5_query_binary",
+ "limit": null,
+ "total_runtime_sec": 237.9,
+ "runs": [
+  {
+   "stage": "A1",
+   "exp_id": "A1_tfidf_all",
+   "config": {
+    "model": "tfidf",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.3475,
+    "recall@100": 0.701,
+    "recall@1000": 0.959,
+    "mrr@10": 0.1749,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A2",
+   "exp_id": "A2_bm25_all",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 1.2,
+    "b": 0.75,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.4035,
+    "recall@100": 0.744,
+    "recall@1000": 0.9375,
+    "mrr@10": 0.2324,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A3",
+   "exp_id": "A3_fields_title",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 1.2,
+    "b": 0.75,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.345,
+    "recall@100": 0.668,
+    "recall@1000": 0.9205,
+    "mrr@10": 0.1825,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A3",
+   "exp_id": "A3_fields_title_store",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 1.2,
+    "b": 0.75,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.344,
+    "recall@100": 0.671,
+    "recall@1000": 0.9195,
+    "mrr@10": 0.1908,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A3",
+   "exp_id": "A3_fields_title_store_features",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 1.2,
+    "b": 0.75,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.3855,
+    "recall@100": 0.704,
+    "recall@1000": 0.92,
+    "mrr@10": 0.2166,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A3a",
+   "selected": "A2_bm25_all"
+  },
+  {
+   "stage": "A3",
+   "exp_id": "A3_sum_equal",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "sum",
+    "field_weights": null,
+    "k1": 1.2,
+    "b": 0.75,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.29,
+    "recall@100": 0.6725,
+    "recall@1000": 0.9275,
+    "mrr@10": 0.1584,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A3",
+   "exp_id": "A3_sum_title2",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "sum",
+    "field_weights": [
+     2.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "k1": 1.2,
+    "b": 0.75,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.3325,
+    "recall@100": 0.7225,
+    "recall@1000": 0.947,
+    "mrr@10": 0.1773,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A3b",
+   "selected": "A2_bm25_all"
+  },
+  {
+   "stage": "A4",
+   "exp_id": "A4_k1_0.6_b_0.3",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 0.6,
+    "b": 0.3,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.309,
+    "recall@100": 0.644,
+    "recall@1000": 0.8965,
+    "mrr@10": 0.1666,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4",
+   "exp_id": "A4_k1_0.6_b_0.6",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 0.6,
+    "b": 0.6,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.348,
+    "recall@100": 0.686,
+    "recall@1000": 0.918,
+    "mrr@10": 0.196,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4",
+   "exp_id": "A4_k1_0.6_b_0.9",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 0.6,
+    "b": 0.9,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.379,
+    "recall@100": 0.719,
+    "recall@1000": 0.9305,
+    "mrr@10": 0.2188,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4",
+   "exp_id": "A4_k1_1.2_b_0.3",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 1.2,
+    "b": 0.3,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.325,
+    "recall@100": 0.6715,
+    "recall@1000": 0.913,
+    "mrr@10": 0.1808,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4",
+   "exp_id": "A4_k1_1.2_b_0.6",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 1.2,
+    "b": 0.6,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.3795,
+    "recall@100": 0.715,
+    "recall@1000": 0.9335,
+    "mrr@10": 0.216,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4",
+   "exp_id": "A4_k1_1.2_b_0.9",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 1.2,
+    "b": 0.9,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.427,
+    "recall@100": 0.7585,
+    "recall@1000": 0.943,
+    "mrr@10": 0.2473,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4",
+   "exp_id": "A4_k1_2.0_b_0.3",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 2.0,
+    "b": 0.3,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.3315,
+    "recall@100": 0.682,
+    "recall@1000": 0.9185,
+    "mrr@10": 0.1825,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4",
+   "exp_id": "A4_k1_2.0_b_0.6",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 2.0,
+    "b": 0.6,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.401,
+    "recall@100": 0.7345,
+    "recall@1000": 0.941,
+    "mrr@10": 0.2257,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4",
+   "exp_id": "A4_k1_2.0_b_0.9",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 2.0,
+    "b": 0.9,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.445,
+    "recall@100": 0.7795,
+    "recall@1000": 0.954,
+    "mrr@10": 0.2595,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4",
+   "selected": "A4_k1_2.0_b_0.9"
+  },
+  {
+   "stage": "A4_grid_only",
+   "selected": "A4_k1_2.0_b_0.9"
+  },
+  {
+   "stage": "A4ext",
+   "exp_id": "A4ext_k1_0.6_b_1.0",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 0.6,
+    "b": 1.0,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.3895,
+    "recall@100": 0.731,
+    "recall@1000": 0.933,
+    "mrr@10": 0.2278,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4ext",
+   "exp_id": "A4ext_k1_1.2_b_1.0",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 1.2,
+    "b": 1.0,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.441,
+    "recall@100": 0.7705,
+    "recall@1000": 0.947,
+    "mrr@10": 0.2546,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4ext",
+   "exp_id": "A4ext_k1_2.0_b_1.0",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 2.0,
+    "b": 1.0,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.452,
+    "recall@100": 0.7835,
+    "recall@1000": 0.9585,
+    "mrr@10": 0.2672,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4ext",
+   "exp_id": "A4ext_k1_3.0_b_0.3",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 3.0,
+    "b": 0.3,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.328,
+    "recall@100": 0.6815,
+    "recall@1000": 0.922,
+    "mrr@10": 0.1772,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4ext",
+   "exp_id": "A4ext_k1_3.0_b_0.6",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 3.0,
+    "b": 0.6,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.4,
+    "recall@100": 0.7405,
+    "recall@1000": 0.9445,
+    "mrr@10": 0.2227,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4ext",
+   "exp_id": "A4ext_k1_3.0_b_0.9",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 3.0,
+    "b": 0.9,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.4465,
+    "recall@100": 0.776,
+    "recall@1000": 0.9585,
+    "mrr@10": 0.2565,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4ext",
+   "exp_id": "A4ext_k1_3.0_b_1.0",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 3.0,
+    "b": 1.0,
+    "query_mode": "concat"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.459,
+    "recall@100": 0.7825,
+    "recall@1000": 0.961,
+    "mrr@10": 0.2636,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A4ext",
+   "selected": "A4ext_k1_3.0_b_1.0"
+  },
+  {
+   "stage": "A5",
+   "exp_id": "A5_query_binary",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 3.0,
+    "b": 1.0,
+    "query_mode": "binary"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.482,
+    "recall@100": 0.791,
+    "recall@1000": 0.9555,
+    "mrr@10": 0.2814,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A5",
+   "exp_id": "A5_query_per_review_norm",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 3.0,
+    "b": 1.0,
+    "query_mode": "per_review_norm"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.42,
+    "recall@100": 0.7695,
+    "recall@1000": 0.952,
+    "mrr@10": 0.2371,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A5",
+   "exp_id": "A5_query_per_review_rrf",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 3.0,
+    "b": 1.0,
+    "query_mode": "per_review_rrf",
+    "rrf_k": 60,
+    "rrf_depth": 1000
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.3995,
+    "recall@100": 0.768,
+    "recall@1000": 0.9475,
+    "mrr@10": 0.2071,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A5",
+   "selected": "A5_query_binary"
+  },
+  {
+   "stage": "A6",
+   "exp_id": "A6_best_nomask",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 3.0,
+    "b": 1.0,
+    "query_mode": "binary"
+   },
+   "mask_train": false,
+   "metrics": {
+    "recall@10": 0.482,
+    "recall@100": 0.791,
+    "recall@1000": 0.9555,
+    "mrr@10": 0.2814,
+    "n": 2000
+   }
+  },
+  {
+   "stage": "A6",
+   "exp_id": "A6_best_mask",
+   "config": {
+    "model": "bm25",
+    "fields": [
+     "title",
+     "store",
+     "features",
+     "description"
+    ],
+    "field_mode": "concat",
+    "field_weights": null,
+    "k1": 3.0,
+    "b": 1.0,
+    "query_mode": "binary"
+   },
+   "mask_train": true,
+   "metrics": {
+    "recall@10": 0.561,
+    "recall@100": 0.8485,
+    "recall@1000": 0.9665,
+    "mrr@10": 0.3395,
+    "n": 2000
+   }
+  }
+ ]
+}

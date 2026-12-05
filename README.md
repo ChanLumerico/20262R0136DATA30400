@@ -35,5 +35,6 @@ To be filled in: `bash scripts/run.sh` will run the full pipeline and write `out
 | `src/exp_a.py` | Experiment A driver: lexical baselines, one variable per stage |
 | `scripts/` | Entry-point shell scripts (`exp_a.sh`) |
 | `notebooks/aws.ipynb` | Runner for the SageMaker notebook: sync, run, push results |
-| `results/` | Metrics, logs, and submission CSVs (tracked) |
+| `results/` | Metrics, configs, and logs of every run (tracked) |
+| `submissions/` | Kaggle submission CSVs (tracked) |
 | `llm_logs/` | All GPT-4o mini prompts and outputs, if any are used |

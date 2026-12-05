@@ -1,0 +1,33 @@
+{
+ "exp_id": "A_test_tfidf_nomask",
+ "time_utc": "2026-12-05T07:20:46+00:00",
+ "git": {
+  "commit": "55f1eb1451b79cb2a1a1bf6d65bff70d607e9430",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "model": "tfidf",
+  "fields": [
+   "title",
+   "store",
+   "features",
+   "description"
+  ],
+  "field_mode": "concat",
+  "field_weights": null,
+  "query_mode": "concat",
+  "split": "test",
+  "mask_train": false
+ },
+ "metrics": {
+  "kaggle_recall@10": null
+ },
+ "runtime_sec": 38.5,
+ "submission": "submissions/A_test_tfidf_nomask.csv"
+}

@@ -3,7 +3,8 @@
   A1  TF-IDF cosine, all fields
   A2  BM25 (k1=1.2, b=0.75), all fields                         [model]
   A3  field sets (concat), then per-field score sum on the best set  [fields]
-  A4  k1 x b grid (3 x 3)                                        [BM25 parameters]
+  A4  k1 x b grid (3 x 3); if the grid optimum has k1=2.0 and/or b=0.9,
+      add k1=3.0 and/or b=1.0 (one step, upper side only)        [BM25 parameters]
   A5  query modes: binary / per-review max-norm / per-review RRF [how the 5 reviews are used]
   A6  best config with train items masked from the candidates    [train masking]
   test  best BM25 config, masked and unmasked; TF-IDF (A1) unmasked
@@ -21,6 +22,7 @@ from src.lexical import LexConfig, Workspace, run_test, run_val
 
 K1_GRID = (0.6, 1.2, 2.0)
 B_GRID = (0.3, 0.6, 0.9)
+K1_EXT, B_EXT = 3.0, 1.0  # one-step extension when the grid optimum is on the upper boundary
 FIELD_SETS = {
     "title": ("title",),
     "title_store": ("title", "store"),
@@ -41,7 +43,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="print the run plan and exit")
     args = ap.parse_args()
     if args.dry_run:
-        print(f"{N_VAL_RUNS} validation runs + 2 test scoring passes (3 submission CSVs)")
+        print(f"{N_VAL_RUNS} validation runs (+ up to 7 grid-extension runs) + 2 test scoring passes (3 submission CSVs)")
         return
 
     t0 = time.time()
@@ -82,13 +84,28 @@ def main():
         cands.append((f"A3_sum_{name}", c, run("A3", f"A3_sum_{name}", c)))
     best = pick("A3b", cands)
 
-    # A4: k1 x b
+    # A4: k1 x b, then one extension step if the best grid cell sits on the upper boundary
+    base = best
     cands = [best]
+    grid = []
     for k1 in K1_GRID:
         for b in B_GRID:
-            c = dataclasses.replace(best[1], k1=k1, b=b)
-            cands.append((f"A4_k1_{k1}_b_{b}", c, run("A4", f"A4_k1_{k1}_b_{b}", c)))
+            c = dataclasses.replace(base[1], k1=k1, b=b)
+            grid.append((f"A4_k1_{k1}_b_{b}", c, run("A4", f"A4_k1_{k1}_b_{b}", c)))
+    cands += grid
     best = pick("A4", cands)
+    grid_best = pick("A4_grid_only", grid)[1]
+    k1s, bs = list(K1_GRID), list(B_GRID)
+    if grid_best.k1 == K1_GRID[-1]:
+        k1s.append(K1_EXT)
+    if grid_best.b == B_GRID[-1]:
+        bs.append(B_EXT)
+    ext = [(k1, b) for k1 in k1s for b in bs if k1 not in K1_GRID or b not in B_GRID]
+    if ext:
+        for k1, b in ext:
+            c = dataclasses.replace(base[1], k1=k1, b=b)
+            cands.append((f"A4ext_k1_{k1}_b_{b}", c, run("A4ext", f"A4ext_k1_{k1}_b_{b}", c)))
+        best = pick("A4ext", cands)
 
     # A5: query modes
     cands = [best]
