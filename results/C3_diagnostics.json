@@ -1,0 +1,134 @@
+{
+ "min_lengths": [
+  0,
+  30,
+  100
+ ],
+ "train": {
+  "0": {
+   "reviews": 100000,
+   "cross_item_duplicates": 4,
+   "rate": 0.0
+  },
+  "30": {
+   "reviews": 99949,
+   "cross_item_duplicates": 0,
+   "rate": 0.0
+  },
+  "100": {
+   "reviews": 86542,
+   "cross_item_duplicates": 0,
+   "rate": 0.0
+  }
+ },
+ "val": {
+  "0": {
+   "reviews": 10000,
+   "matched_reviews": 2,
+   "review_match_rate": 0.0002,
+   "queries_with_match": 0.001
+  },
+  "30": {
+   "reviews": 9995,
+   "matched_reviews": 0,
+   "review_match_rate": 0.0,
+   "queries_with_match": 0.0
+  },
+  "100": {
+   "reviews": 8676,
+   "matched_reviews": 0,
+   "review_match_rate": 0.0,
+   "queries_with_match": 0.0
+  }
+ },
+ "test": {
+  "0": {
+   "reviews": 99290,
+   "matched_reviews": 1,
+   "review_match_rate": 0.0,
+   "queries_with_match": 0.0001,
+   "matched_reviews_per_query": {
+    "0": 19857,
+    "1": 1,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0
+   },
+   "queries_with_single_matched_item": 0,
+   "queries_with_several_matched_items": 1,
+   "single_match_item_rank1_in_C2_test_B3_a0.2_w0.3_t4": null,
+   "single_match_item_in_top10_of_C2_test_B3_a0.2_w0.3_t4": null,
+   "single_match_item_rank1_in_C3_test_B3_cos_r0t0_d0.75t4": null,
+   "single_match_item_in_top10_of_C3_test_B3_cos_r0t0_d0.75t4": null,
+   "single_match_item_rank1_in_C1_test_B3_alpha0.2": null,
+   "single_match_item_in_top10_of_C1_test_B3_alpha0.2": null
+  },
+  "30": {
+   "reviews": 99231,
+   "matched_reviews": 0,
+   "review_match_rate": 0.0,
+   "queries_with_match": 0.0,
+   "matched_reviews_per_query": {
+    "0": 19858,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0
+   },
+   "queries_with_single_matched_item": 0,
+   "queries_with_several_matched_items": 0,
+   "single_match_item_rank1_in_C2_test_B3_a0.2_w0.3_t4": null,
+   "single_match_item_in_top10_of_C2_test_B3_a0.2_w0.3_t4": null,
+   "single_match_item_rank1_in_C3_test_B3_cos_r0t0_d0.75t4": null,
+   "single_match_item_in_top10_of_C3_test_B3_cos_r0t0_d0.75t4": null,
+   "single_match_item_rank1_in_C1_test_B3_alpha0.2": null,
+   "single_match_item_in_top10_of_C1_test_B3_alpha0.2": null
+  },
+  "100": {
+   "reviews": 86601,
+   "matched_reviews": 0,
+   "review_match_rate": 0.0,
+   "queries_with_match": 0.0,
+   "matched_reviews_per_query": {
+    "0": 19858,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0
+   },
+   "queries_with_single_matched_item": 0,
+   "queries_with_several_matched_items": 0,
+   "single_match_item_rank1_in_C2_test_B3_a0.2_w0.3_t4": null,
+   "single_match_item_in_top10_of_C2_test_B3_a0.2_w0.3_t4": null,
+   "single_match_item_rank1_in_C3_test_B3_cos_r0t0_d0.75t4": null,
+   "single_match_item_in_top10_of_C3_test_B3_cos_r0t0_d0.75t4": null,
+   "single_match_item_rank1_in_C1_test_B3_alpha0.2": null,
+   "single_match_item_in_top10_of_C1_test_B3_alpha0.2": null
+  }
+ },
+ "length_words": {
+  "test_query_5": {
+   "p50": 296.0,
+   "p90": 758.2999999999993,
+   "share_over_390": 0.3458
+  },
+  "train_review_doc_5": {
+   "p50": 289.0,
+   "p90": 705.1000000000004,
+   "share_over_390": 0.3296
+  },
+  "v2s_query_reviews_0_2": {
+   "p50": 178.0,
+   "p90": 469.10000000000014,
+   "share_over_390": 0.1455
+  },
+  "v2s_gold_doc_reviews_3_4": {
+   "p50": 110.0,
+   "p90": 304.10000000000014,
+   "share_over_390": 0.0525
+  }
+ }
+}

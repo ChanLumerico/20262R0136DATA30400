@@ -317,20 +317,29 @@ def fig_c3():
     x, y = zip(*[pt(t[k]) for k in rep])
     ax.plot(x, y, color=AQUA, lw=1.2, zorder=3)
     ax.scatter(x, y, s=36, color=AQUA, edgecolor="white", lw=0.8, zorder=4, label="dense review route instead of lexical (τ=4)")
+    kag = {}  # validation name -> Kaggle score of its B3 test submission
+    for p2 in list(RESULTS_DIR.glob("C2_test_B3_*.json")) + list(RESULTS_DIR.glob("C3_test_B3_*.json")):
+        d = json.loads(p2.read_text())
+        if d["metrics"].get("kaggle_public_recall@10") is not None:
+            kag[d["exp_id"].replace("_test", "")] = d["metrics"]["kaggle_public_recall@10"]
     for k in rep:
         w = k.split("_d")[1].split("t")[0]
-        ax.annotate(f"w={w}", pt(t[k]), xytext=(5, 3), textcoords="offset points", fontsize=6.5, color=TEXT2)
+        txt = f"w={w}" + (f"  Kaggle {kag[k]:.3f}" if k in kag else "")
+        ax.annotate(txt, pt(t[k]), xytext=(5, 3), textcoords="offset points", fontsize=6.5, color=TEXT if k in kag else TEXT2,
+                    fontweight="bold" if k in kag else "normal")
+    for k, r in c2.items():
+        if k in kag and k != "C2_B3_a0.2_w0.3_t4":
+            ax.annotate(f"Kaggle {kag[k]:.3f}", pt(r), xytext=(5, -9), textcoords="offset points", fontsize=6.5, color=TEXT2)
     bx, by = pt(t[s["base"]])
     ax.scatter(bx, by, s=70, marker="D", color=TEXT, edgecolor="white", lw=1, zorder=5, label="base = C2 best on Kaggle (w=0.3, τ=4)")
-    for key, txt in (("primary", "primary"), ("conservative", "conservative")):
-        if s.get(key):
-            ax.annotate(txt, pt(t[s[key]]), xytext=(6, -11), textcoords="offset points", fontsize=7, color=TEXT, fontweight="bold")
+    ax.annotate(f"Kaggle {kag.get('C2_B3_a0.2_w0.3_t4', float('nan')):.3f}", (bx, by), xytext=(6, -11), textcoords="offset points",
+                fontsize=6.5, color=TEXT, fontweight="bold")
     ax.set_xlim(0.47, 0.66)
     ax.set_ylim(0.635, 0.695)
     ax.set_xlabel("V1 Recall@10 (gold has no train reviews: cost)")
     ax.set_ylabel("V2* Recall@10 (gold has train reviews: gain)")
     ax.legend(loc="lower left", fontsize=6.5, frameon=False)
-    ax.set_title("C3: the dense review route alone lands on the lexical frontier; adding it on top\nof the lexical route trades V1 for V2* (gray lines: equal mean of V1 and V2*)", fontsize=8, loc="left", color=TEXT)
+    ax.set_title("C3: same validation position, lower Kaggle. The dense review route sits on the\nlexical frontier in validation but scores 0.01-0.015 lower on Kaggle (gray lines: equal mean)", fontsize=8, loc="left", color=TEXT)
     fig.savefig(FIG_DIR / "c3_fusion.png")
     plt.close(fig)
 

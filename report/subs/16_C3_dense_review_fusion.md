@@ -6,7 +6,7 @@
 | Base | C2에서 Kaggle이 가장 높았던 설정: $z_d + 0.2\,z_b + 0.3\,\max(0, z_r - 4)$ (Kaggle 0.69392, 노트 09) |
 | 바꾼 것 | DR 항 $w_{dr}\max(0, z_{dr} - \tau_{dr})$ 하나만 추가하거나, lexical review 경로를 DR로 대체 |
 | Val (V1 / V2\*) R@10 | base 0.5650 / 0.6700 → **primary** (DR 대체, w=0.75) 0.5630 / 0.6830 · DR 대체 w=0.5: 0.5920 / 0.6810 |
-| Kaggle public R@10 | 모두 pending |
+| Kaggle public R@10 | DR 대체 w=0.75 **0.67912** · w=0.5 **0.67761** · w=0.2 **0.66804** · B3all w=0.75 **0.67982** · 모두 C2 best(0.69392)보다 낮음 (**실패**) |
 
 ## 무엇을 했나
 노트 15의 DR 후보(B3 encoder로 train 상품의 review 묶음과 query를 비교한 점수)를 C2 fusion에 넣었다.
@@ -72,7 +72,45 @@ Figure: `figures/c3_fusion.png`.
 - V2\*는 review 3개 대 2개라는 약한 조건이다. Test(5개 대 5개)에서 DR이 lexical 경로보다 상대적으로 더 강해질지 약해질지는 validation으로 알 수 없다.
 - B3all 버전의 hyperparameter는 B3로 검증한 값을 그대로 쓴다.
 
-## 결과 (Kaggle)
-(제출 후 기록)
+## 결과 (Kaggle): 실패
+| 제출 | V1 | V2\* | Kaggle | Kaggle − V2\* |
+|---|---|---|---|---|
+| C2 base (lexical w=0.3, τ=4) | 0.5650 | 0.6700 | **0.69392** | +0.024 |
+| C2 lexical w=0.2, τ=4 | 0.5985 | 0.6780 | 0.69191 | +0.014 |
+| C3 DR 대체 w=0.2 | 0.6200 | 0.6620 | 0.66804 | +0.006 |
+| C3 DR 대체 w=0.5 | 0.5920 | 0.6810 | 0.67761 | −0.003 |
+| C3 DR 대체 w=0.75 | 0.5630 | 0.6830 | 0.67912 | −0.004 |
+| C3 DR 대체 w=0.75, B3all | – | – | 0.67982 | – |
+
+- 기대(0.695–0.705)는 **틀렸다**. DR로 대체한 세 설정 모두 base보다 0.015–0.026 낮다. 그래도 C1(review 경로 없음, 0.650)보다는 0.018–0.029 높으므로 DR 자체는 쓸모 있는 신호다.
+- w=0.5 ≥ w=0.75라는 추측도 틀렸다. DR 쪽에서는 Kaggle이 w에 따라 단조 증가했다(0.668 → 0.678 → 0.679).
+- B3all 버전은 B3 버전보다 +0.0007이다. 잡음 수준이고, "B3all이 0–0.01 높을 것"이라는 기대의 아래쪽 끝이다.
+- **핵심 관찰**: validation에서 거의 같은 위치에 있는 lexical w=0.2, τ=4와 DR w=0.5를 비교하면, Kaggle은 lexical 쪽이 0.014 높다.
+  Kaggle − V2\*가 lexical 설정에서는 +0.014–0.024, DR 설정에서는 −0.004–+0.006이다. 즉 V2\*는 test에서의 두 경로의 차이를 재지 못한다.
+  Lexical 경로에만 있는 무언가가 test에서 크게 작동한다.
+
+## 실패 분석 (`python -m src.analysis_c3` → `results/C3_diagnostics.json`, 집계만)
+**가설 1: test review가 train review와 문자 그대로 겹친다 → 기각.**
+정규화(markup 제거, 소문자, 영숫자 외 문자 통일) 후 hash로 비교했다. Test review 99,290개 중 train review와 같은 것은 짧은 review 1개뿐이다.
+Train 안에서 서로 다른 상품 사이의 중복도 30자 이상에서는 0개다. 데이터는 중복이 제거된 상태다.
+
+**가설 2: 512 token 절단 때문에 test에서 DR이 약해진다 → 지지됨(간접 증거).**
+
+| Review 묶음 | 단어 수 중앙값 | 90% 분위 | 약 390단어(≈512 word piece) 초과 |
+|---|---|---|---|
+| Test query (review 5개) | 296 | 758 | **34.6%** |
+| Train review 문서 (review 5개) | 289 | 705 | **33.0%** |
+| V2\* query (review 0–2번) | 178 | 469 | 14.5% |
+| V2\* 정답 문서 (review 3–4번) | 110 | 304 | 5.2% |
+
+Test에서는 query와 review 문서 양쪽의 1/3이 잘린다. V2\*에서는 거의 잘리지 않는다. 따라서 V2\*는 DR을 test보다 유리한 조건에서 쟀다.
+반면 BM25는 텍스트를 자르지 않고, review가 길수록 상품 고유의 드문 단어(모델명, 부품명, 색상, 크기 등)가 겹칠 기회가 늘어난다(추정).
+이것이 lexical 경로에서 q > 1이 나온 이유(노트 09)와도 맞는다. 다만 이 설명은 길이 통계와 Kaggle 결과가 일치한다는 간접 증거일 뿐이고, 직접 검증하지는 않았다.
+
+## 교훈
+- Validation 시나리오가 test와 길이 조건이 다르면, 길이에 민감한 방법(dense, 512 token)과 둔감한 방법(BM25)의 비교가 왜곡된다.
+- DR을 고치려면 review를 하나씩 인코딩해야 한다(`--query-mode mean_reviews`, review당 128 token). 이것은 주 dense 경로에도 같은 이득을 줄 수 있다.
+  Val query도 test처럼 review 5개라서 절단 비율이 같다(약 1/3). 그러므로 주 dense 경로에서는 이 효과를 validation으로 직접 잴 수 있다.
+- 현재 best는 C2 lexical w=0.3, τ=4(0.69392)로 유지한다.
 
 재현: `python -m src.fusion_c3`

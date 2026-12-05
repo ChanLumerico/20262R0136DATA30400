@@ -40,7 +40,7 @@
   }
  },
  "metrics": {
-  "kaggle_public_recall@10": null
+  "kaggle_public_recall@10": 0.67912
  },
  "submission": "submissions/C3_test_B3_cos_r0t0_d0.75t4.csv",
  "val_estimate": {
