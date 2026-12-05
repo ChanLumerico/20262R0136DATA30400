@@ -28,4 +28,6 @@ To be filled in: `bash scripts/run.sh` will run the full pipeline and write `out
 |---|---|
 | `src/common.py` | Seeding, data loading, submission writer |
 | `scripts/` | Entry-point shell scripts |
+| `notebooks/aws.ipynb` | Runner for the SageMaker notebook: sync, run, push results |
+| `results/` | Metrics, logs, and submission CSVs (tracked) |
 | `llm_logs/` | All GPT-4o mini prompts and outputs, if any are used |
