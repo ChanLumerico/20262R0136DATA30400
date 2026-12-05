@@ -1,0 +1,103 @@
+{
+ "exp_id": "DR_B3all_ft_msmarco_listwise",
+ "time_utc": "2026-12-05T14:47:22+00:00",
+ "git": {
+  "commit": "44a9c749df887a4d5b1b83a4db150f9d209d6694",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "dense_exp": "B3all_ft_msmarco_listwise",
+  "checkpoint_epoch": 3,
+  "sims": [
+   "dot",
+   "cos"
+  ],
+  "save_depth": 100,
+  "v2_query_reviews": [
+   0,
+   1,
+   2
+  ],
+  "v2_doc_reviews": [
+   3,
+   4
+  ],
+  "limit": null,
+  "dense_config": {
+   "model": "sentence-transformers/msmarco-bert-base-dot-v5",
+   "pooling_resolved": "mean",
+   "sim_resolved": "dot",
+   "query_mode": "concat",
+   "query_max_len": 512,
+   "train_all": true,
+   "epochs": 3,
+   "loss": "listwise"
+  }
+ },
+ "metrics": {},
+ "env": {
+  "device": "cuda",
+  "torch": "2.10.0+cu128",
+  "python": "3.10.20",
+  "gpu": "NVIDIA L4"
+ },
+ "diagnostics": {
+  "test_dot": {
+   "n_queries": 19858,
+   "n_review_docs": 20000,
+   "z_top1": {
+    "p10": 4.38,
+    "p50": 5.287,
+    "p90": 6.413,
+    "mean": 5.35
+   },
+   "z_at10": {
+    "p10": 3.555,
+    "p50": 4.273,
+    "p90": 5.127,
+    "mean": 4.317
+   },
+   "z_last": {
+    "p10": 2.626,
+    "p50": 3.003,
+    "p90": 3.683,
+    "mean": 3.087
+   }
+  },
+  "test_cos": {
+   "n_queries": 19858,
+   "n_review_docs": 20000,
+   "z_top1": {
+    "p10": 4.375,
+    "p50": 5.292,
+    "p90": 6.338,
+    "mean": 5.333
+   },
+   "z_at10": {
+    "p10": 3.53,
+    "p50": 4.286,
+    "p90": 5.111,
+    "mean": 4.309
+   },
+   "z_last": {
+    "p10": 2.605,
+    "p50": 2.995,
+    "p90": 3.693,
+    "mean": 3.082
+   }
+  }
+ },
+ "cands": [
+  "DR_B3all_ft_msmarco_listwise_dot_test.npz",
+  "DR_B3all_ft_msmarco_listwise_cos_test.npz"
+ ],
+ "encode_sec": 149.2,
+ "runtime_sec": 157.0,
+ "gold_rank": {}
+}
