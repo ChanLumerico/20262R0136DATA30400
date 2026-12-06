@@ -1,0 +1,31 @@
+{
+ "exp_id": "T1_pool_check",
+ "time_utc": "2026-12-06T08:09:35+00:00",
+ "git": {
+  "commit": "7901ddbeae42941448c277f2e359f031b838ecd9",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "testbed": "BM25 (A6 best, z-scored) on all 20,000 train queries",
+  "depth": 30,
+  "K": 100,
+  "csls_k": 10,
+  "beta": "MLE on the testbed lists of each step"
+ },
+ "metrics": {
+  "base_top100": 0.468,
+  "t1_k100": 0.5326,
+  "t1_pool_base_order": 0.4839,
+  "t1_pool_then_t1_k_depth": 0.5251,
+  "t1_k_depth_on_base_top_depth": 0.5194,
+  "share_of_t1_gain_in_pool": 0.2461,
+  "t1_again_gain": 0.0412
+ },
+ "runtime_sec": 51.3
+}

@@ -31,11 +31,11 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 18 | `C3_test_B3_cos_r0t0_d0.2t4.csv` | #16과 같고 w=0.2 (conservative) | 0.6410‡ | **0.66804** | [16](subs/16_C3_dense_review_fusion.md) |
 | 19 | `C3_test_B3all_cos_r0t0_d0.75t4.csv` | #16의 dense와 DR을 B3all로 교체 | –§ | **0.67982** | [16](subs/16_C3_dense_review_fusion.md) |
 | 20 | `C3_test_B3all_cos_r0t0_d0.5t4.csv` | #17의 dense와 DR을 B3all로 교체 | –§ | 미제출 | [16](subs/16_C3_dense_review_fusion.md) |
-| 21 | `T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn.csv` | #13의 top-100을 test query 전체와 함께 다시 정렬: CSLS(hub 보정) → capacity Sinkhorn(상품 하나는 최대 한 query의 정답). 기대 약 0.72 | +0.0075¶ | **0.72665** (best) | [21](subs/21_T1_transductive.md) |
+| 21 | `T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn.csv` | #13의 top-100을 test query 전체와 함께 다시 정렬: CSLS(hub 보정) → capacity Sinkhorn(상품 하나는 최대 한 query의 정답). 기대 약 0.72 | +0.0075¶ | **0.72665** | [21](subs/21_T1_transductive.md) |
 | 22 | `T1_test_C2_B3_a0.2_w0.3_t4_csls.csv` | #21에서 CSLS만 (capacity 제약의 기여를 보는 ablation). 기대 약 0.717 | +0.0075¶ | **0.72252** | [21](subs/21_T1_transductive.md) |
-| 23 | `M2_ce.csv` | Cross-encoder(`bert-base-uncased`, listwise LCE, hard negative 7개)로 #21의 top-30만 다시 정렬 (단독 ablation). 기대 약 0.686 | 0.6585 | pending | [23](subs/23_M2_cross_encoder.md) |
-| 24 | `M3_test_C2_ce_ltr_csls_sinkhorn.csv` | #13의 1단계 점수 + cross-encoder를 val에서 학습한 conditional logit으로 결합, 그 위에 T1 (main). 기대 약 0.754 | 0.6885 / 0.696♯ | pending | [24](subs/24_M3_ltr_stack.md) |
-| 25 | `M3_test_C2_ce_ltr.csv` | #24에서 T1을 뺀 stack만 (cross-encoder 위 T1의 기여를 보는 ablation). 기대 약 0.725 | 0.6885♯ | pending | [24](subs/24_M3_ltr_stack.md) |
+| 23 | `M2_ce.csv` | Cross-encoder(`bert-base-uncased`, listwise LCE, hard negative 7개)로 #21의 top-30만 다시 정렬 (단독 ablation). 기대 약 0.686 | 0.6585 | **0.71074** | [23](subs/23_M2_cross_encoder.md) |
+| 24 | `M3_test_C2_ce_ltr_csls_sinkhorn.csv` | #13의 1단계 점수 + cross-encoder를 val에서 학습한 conditional logit으로 결합, 그 위에 T1 (main). 기대 약 0.754 | 0.6885 / 0.696♯ | **0.75375** (best) | [24](subs/24_M3_ltr_stack.md) |
+| 25 | `M3_test_C2_ce_ltr.csv` | #24에서 T1을 뺀 stack만 (cross-encoder 위 T1의 기여를 보는 ablation). 기대 약 0.725 | 0.6885♯ | **0.74740** | [24](subs/24_M3_ltr_stack.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
@@ -80,3 +80,8 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
     - 방법: CSLS(hub 보정) → capacity Sinkhorn(상품 하나는 최대 한 query의 정답).
     - 검증: test와 규모가 같은 BM25 testbed(train query 20,000개)에서 효과를 확인했다. 제출 전 예측 범위 0.715–0.730 안에 들어왔다.
     - Capacity 제약만의 기여는 +0.004였다. 이는 test 정답이 서로 다르다는 전제를 지지한다.
+15. **Cross-encoder re-ranker와 learning-to-rank stack, 그 위에 T1로 0.727 → 0.754 (+0.027, best).**
+    - Cross-encoder(`bert-base-uncased`, listwise LCE, hard negative): 단독으로 val 0.6405 → 0.6585, Kaggle 0.711(C2 best 0.694보다 높음).
+    - 1단계 점수와의 stack(conditional logit, 가중치 2개를 val에서 MLE로 학습): val 0.6885, Kaggle 0.747. 두 점수는 서로 다른 오류를 내므로 결합이 단독보다 낫다.
+    - Stack 위에서 T1을 다시 적용하자 +0.006을 더해 0.754가 됐다. T1이 C2 위에서 낸 +0.033보다 훨씬 작다. BM25 testbed의 같은 조건(+0.041)과 비교하면, 후보 수가 아니라 cross-encoder가 T1과 같은 오류(hub 상품)를 이미 고쳤기 때문이다.
+    - Cross-encoder 계열은 test에서 val보다 강하게 작동했다(val 이득의 약 1.3–1.6배). 방법별 이득은 더해지지 않으므로, 결합의 효과는 결합해서 재야 한다.

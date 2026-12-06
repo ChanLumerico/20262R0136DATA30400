@@ -20,7 +20,10 @@ it grows with the number of competing queries; val (2,000 queries, fused C1 scor
 Main method for test: CSLS followed by capacity Sinkhorn (CSLS removes the scorer's hubness bias, the capacity
 constraint then removes the remaining collisions); CSLS alone is written too as the ablation.
 Test mode also saves the main method's re-ranked top-K list to results/cands/T1_test_*.npz (input of the M2 re-ranker).
+Pool check (poolcheck): on the same testbed, the share of T1's gain already inside a T1-selected top-30 pool and what
+T1 adds when applied again with K = 30 (the setting of the M3 submissions).
 Usage: python -m src.transductive testbed
+       python -m src.transductive poolcheck
        python -m src.transductive test [--cands C2_test_B3_a0.2_w0.3_t4] [--calib C1_B3_alpha0.2]
 """
 import argparse
@@ -157,7 +160,8 @@ def val_cands(name: str):
     return d["item_idx"].astype(np.int64), d["scores"].astype(np.float64), np.array([gold_of[q] for q in d["query_ids"].tolist()])
 
 
-def testbed():
+def bm25_train_topk():
+    """BM25 (A6 best, z-scored) top-K for all train queries, and their gold indices (distinct)."""
     t0 = time.time()
     ws = Workspace(train_reviews=True)
     bm25 = LexicalRetriever(ws.corpus, BASE)
@@ -168,8 +172,13 @@ def testbed():
         e = min(n, s + 256)
         i, v = topk(standardize(bm25.score_block(ws.R_train[s * 5:e * 5])), K)
         idx[s:e], S[s:e] = i, v
-    gold = ws.train_item_idx
     print(f"[testbed] BM25 top-{K} for {n:,} train queries ({time.time() - t0:.0f}s)")
+    return idx, S, ws.train_item_idx
+
+
+def testbed():
+    t0 = time.time()
+    idx, S, gold = bm25_train_topk()
     print("[testbed] BM25 on train queries (golds distinct)")
     bm25_curve = size_curve(idx, S, gold, SIZES)
     C, base10 = csls(idx, S), bm25_curve["curve"][SIZES[-1]]["base_recall@10"]
@@ -185,6 +194,31 @@ def testbed():
     save_result("T1_testbed", {"testbed": "BM25 (A6 best, z-scored) on all train queries; fused C1 on val", "K": K, "csls_k": CSLS_K,
                                "sizes": list(SIZES), "val_sizes": list(VAL_SIZES), "pools": "disjoint random subsets, up to 8 per size"},
                 {"bm25_train": bm25_curve, "val_C1": val_curve}, runtime_sec=round(time.time() - t0, 1))
+
+
+def poolcheck(depth: int = 30):
+    """BM25 testbed at test scale: how much of T1's gain is already inside a T1-selected top-`depth` pool (the M3 test
+    candidates), and how much T1 still adds when applied again with K = `depth`. Explains #24 - #25 (note 24)."""
+    t0 = time.time()
+    idx, S, gold = bm25_train_topk()
+
+    def r10(I, sc):
+        r = gold_ranks(rerank(I, sc), gold)
+        return round(float(np.mean((r >= 0) & (r < TOP_K))), 4)
+
+    def t1(I, sc):
+        return method_scores(I, sc, fit_beta(sc, I, gold), fit_beta(csls(I, sc), I, gold))["csls_sinkhorn"]
+
+    T = t1(idx, S)
+    o = np.argsort(-T, 1, kind="stable")[:, :depth]
+    pI, pS = np.take_along_axis(idx, o, 1), np.take_along_axis(S, o, 1)
+    m = {"base_top100": r10(idx, S), "t1_k100": r10(idx, T), "t1_pool_base_order": r10(pI, pS),
+         "t1_pool_then_t1_k_depth": r10(pI, t1(pI, pS)), "t1_k_depth_on_base_top_depth": r10(idx[:, :depth], t1(idx[:, :depth], S[:, :depth]))}
+    m["share_of_t1_gain_in_pool"] = round((m["t1_pool_base_order"] - m["base_top100"]) / (m["t1_k100"] - m["base_top100"]), 4)
+    m["t1_again_gain"] = round(m["t1_pool_then_t1_k_depth"] - m["t1_pool_base_order"], 4)
+    print(f"[poolcheck] {json.dumps(m)}")
+    save_result("T1_pool_check", {"testbed": "BM25 (A6 best, z-scored) on all 20,000 train queries", "depth": depth, "K": K, "csls_k": CSLS_K,
+                                  "beta": "MLE on the testbed lists of each step"}, m, runtime_sec=round(time.time() - t0, 1))
 
 
 TEST_METHODS = ("csls_sinkhorn", "csls")
@@ -228,11 +262,16 @@ def test(cands: str, calib: str):
 def main():
     set_seed(42)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=("testbed", "test"))
+    ap.add_argument("mode", choices=("testbed", "test", "poolcheck"))
     ap.add_argument("--cands", default="C2_test_B3_a0.2_w0.3_t4")
     ap.add_argument("--calib", default="C1_B3_alpha0.2")
     args = ap.parse_args()
-    testbed() if args.mode == "testbed" else test(args.cands, args.calib)
+    if args.mode == "testbed":
+        testbed()
+    elif args.mode == "poolcheck":
+        poolcheck()
+    else:
+        test(args.cands, args.calib)
 
 
 if __name__ == "__main__":

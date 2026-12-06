@@ -7,7 +7,7 @@
 | 후보 | Val: C1 top-50 (2,000 query). Test: T1 best(#21)의 top-30 (19,858 query, 595,740 쌍) |
 | 바꾼 것 | 후보 순서를 cross-encoder 점수 하나로만 다시 매긴다 (1단계 점수, review route, T1은 쓰지 않음) |
 | Val R@10 | 0.6405 → **0.6585** (+0.018). R@1 0.3005 → 0.344, MRR@10 0.397 → 0.438 |
-| Kaggle public R@10 | pending |
+| Kaggle public R@10 | **0.71074** (기대 0.686, 범위 0.665–0.705 위로 벗어남). C2 best(0.694)보다 높고 T1 best(0.727)보다 낮다 |
 
 ## 무엇을 했나
 monoBERT 방식(Nogueira & Cho 2019)의 cross-encoder다. Review 5개(query)와 상품 text 하나를 한 sequence로 넣는다.
@@ -93,4 +93,18 @@ Epoch는 1로 고정했다. 시간 예산(2시간) 안에서 test 채점까지 �
 - 재현: `python -m src.rerank negatives`, `python -m src.rerank run --exp-id M2_ce --init auto` (pilot과 선택 규칙은 노트북 셀 5). 모든 진입점에서 `set_seed(42)`를 호출한다.
 
 ## 결과 (Kaggle)
-pending
+
+| | 제출 전 기대 (중심 / 범위) | Kaggle | C2 best 대비 | T1 best 대비 |
+|---|---|---|---|---|
+| #23 cross-encoder 단독 | 0.686 / 0.665–0.705 | **0.71074** | +0.0168 | −0.0159 |
+
+- **범위보다 높았다.** 1단계 점수(route 포함)와 T1 없이, cross-encoder 점수 하나로 정렬해도 C2 best를 넘었다. 단, 후보 30개는 C2와 T1이 고른 것이다.
+- **Stack과의 차이는 예측대로였다.** #25(stack) − #23 = 0.0367이고, 기대에 쓴 차이(0.017 + 0.022 = 0.039)와 거의 같다. 틀린 것은 수준 자체다. Stack(#25)도 기대보다 0.022 높았다(노트 24). 즉 cross-encoder 계열 전체가 test에서 val보다 강하게 작동했다.
+- **가능한 이유 (둘 다 추정)**
+  - Dense 계열은 원래 Kaggle이 val보다 높았다(결론 9, B2·B3 모두 +0.024–0.029).
+  - Cross-encoder는 train 상품 18,000개를 정답으로 보며 학습했다. Test 정답의 40–50%는 train 상품이므로, 이미 본 상품에서 유리할 수 있다. Val 상품은 학습에서 뺐으므로 val은 이 효과를 재지 못한다. 하지만 B2(학습 안 함)와 B3(학습함)의 val–Kaggle 차이가 같았다는 점은 이 설명에 불리하다. 지금 데이터로는 둘을 가를 수 없다.
+
+## 교훈
+- Cross-encoder 단독으로도 1단계 fusion(route 포함)을 넘는다. 하지만 최선은 단독이 아니라 1단계와의 결합이다(노트 24, 0.7474 → T1까지 0.7538).
+- 초기값은 사전학습 모델(`bert-base-uncased`)이 같은 데이터로 fine-tuning한 bi-encoder(B3)보다 훨씬 좋았다. Bi-encoder 학습이 쌍 입력 능력을 손상시킨 것으로 보인다(추정).
+- 학습 데이터 양이 중요하다. 2,000 query pilot은 1단계보다 낮았고, 18,000 query 본 학습은 1단계를 넘었다.
