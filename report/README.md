@@ -59,6 +59,8 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | ![](figures/t1_transductive.png) | T1: pool(함께 보는 query 수)이 커질수록 transductive re-ranking의 이득이 커진다(BM25 testbed). 오른쪽은 top-1 공유율 대비 고친 오류 비율과 test의 위치 |
 | ![](figures/c3_fusion.png) | C3: lexical review 경로(C2 grid), lexical + dense review route, dense review route로 대체한 경우의 V1(비용) 대 V2\*(이득) |
 | ![](figures/m3_reranker.png) | M2/M3: val에서 1단계, cross-encoder 단독, LTR stack의 recall과, 1단계 정답 순위별로 re-ranking 후 top-10에 든 비율 |
+| ![](figures/framework.png) | 최종 pipeline의 framework: 1단계 후보 생성(B3 dense, BM25, train-review route의 z-score fusion) → T1 → cross-encoder → learning-to-rank stack → T1. 각 학습 요소에 쓴 데이터 표시 |
+| ![](figures/kaggle_progress.png) | 단계별 best 제출의 Kaggle public Recall@10과 직전 단계 대비 이득 (pipeline 순서) |
 
 ## 현재까지의 결론
 

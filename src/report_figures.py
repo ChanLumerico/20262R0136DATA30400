@@ -431,11 +431,104 @@ def fig_m3():
     plt.close(fig)
 
 
+def fig_framework():
+    """Framework diagram of the final pipeline (no data; the structure of src/fusion.py, transductive.py, rerank.py, stack.py)."""
+    from matplotlib.patches import FancyBboxPatch
+    fig, ax = plt.subplots(figsize=(9.0, 5.6))
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 72)
+    ax.axis("off")
+    fills = {"route": (BLUE, "#e9f2fc"), "rerank": (ORANGE, "#fdeee6"), "t1": (AQUA, "#e3f6f1"), "io": (TEXT2, "#f4f4f4")}
+
+    def box(x, y, w, h, kind, title, lines=(), note=None):
+        edge, fill = fills[kind]
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=1.2", fc=fill, ec=edge, lw=1.2))
+        n = len(lines) + (note is not None)
+        top = y + h / 2 + 1.55 * n
+        ax.text(x + w / 2, top, title, ha="center", va="center", fontsize=8.2, fontweight="bold", color=TEXT)
+        for k, s in enumerate(lines):
+            ax.text(x + w / 2, top - 3.1 * (k + 1), s, ha="center", va="center", fontsize=6.8, color=TEXT)
+        if note:
+            ax.text(x + w / 2, top - 3.1 * (len(lines) + 1), note, ha="center", va="center", fontsize=6.4, color=TEXT2, style="italic")
+
+    def arrow(p, q, style="-|>", ls="-", color=TEXT2):
+        ax.annotate("", xy=q, xytext=p, arrowprops=dict(arrowstyle=style, color=color, lw=1.0, ls=ls, shrinkA=0, shrinkB=0))
+
+    def path(points, ls="-", color=TEXT2):
+        xs, ys = zip(*points)
+        ax.plot(xs[:-1], ys[:-1], color=color, lw=1.0, ls=ls)
+        arrow(points[-2], points[-1], ls=ls, color=color)
+
+    ax.text(1, 70, "Stage 1  candidate generation (every query on its own)", fontsize=8.5, color=TEXT, fontweight="bold", va="center")
+    ax.text(16, 29.5, "Stage 2  re-ranking the top candidates", fontsize=8.5, color=TEXT, fontweight="bold", va="center")
+    box(1, 46.5, 11, 12, "io", "Query", ["5 reviews of", "one product"])
+    routes = [(58.5, "Dense bi-encoder (B3)", ["msmarco-bert-base-dot-v5, fine-tuned"], "trained: 18k train queries, in-batch listwise"),
+              (48, "BM25 on catalog text", ["k1 = 3, b = 1, binary query terms"], None),
+              (37.5, "Train-review route", ["BM25 vs. the reviews of train items"], "weight chosen with Kaggle probes")]
+    for y, title, lines, note in routes:
+        box(16, y, 29, 9.5, "route", title, lines, note)
+        arrow((12, 52.5), (16, y + 4.75))
+        arrow((45, y + 4.75), (50, 52.5))
+    box(50, 45.5, 22, 14, "route", "z-score fusion", ["$z_d + 0.2\\,z_b + 0.3\\,\\max(0, z_r - 4)$", "top-100 per query"])
+    arrow((72, 52.5), (76, 52.5))
+    box(76, 45.5, 23.5, 14, "t1", "T1 re-ranking", ["CSLS, then capacity Sinkhorn", "pool: all 19,858 test queries", "keep the top-K"])
+    # top-K list -> cross-encoder (wraps to the second row); first-stage score s -> stack (dashed)
+    path([(87.75, 45.5), (87.75, 34), (14, 34), (14, 25)])
+    ax.text(73, 34.6, "top-K candidates of every query", fontsize=6.6, color=TEXT2, ha="center", va="bottom")
+    path([(57, 45.5), (57, 25)], ls="--")
+    ax.text(57.8, 40.5, "first-stage score s", fontsize=6.6, color=TEXT2, ha="left", va="center")
+    box(1, 9, 26, 16, "rerank", "Cross-encoder", ["bert-base-uncased, 1 logit c", "[CLS] reviews [SEP] item [SEP]",
+                                                   "loss: 1 gold vs. 7 hard negatives"], "trained: 18k train queries")
+    arrow((27, 17), (33, 17))
+    box(33, 9, 27, 16, "rerank", "Learning-to-rank stack", ["$w_s\\,s + w_c\\,c$", "conditional logit (listwise softmax)"],
+        "fitted: 2k val queries, 2 weights")
+    arrow((60, 17), (65, 17))
+    box(65, 9, 23, 16, "t1", "T1 again", ["CSLS, then capacity Sinkhorn", "on the stacked score"], "beta: MLE on val; no test labels")
+    arrow((88, 17), (90.5, 17))
+    box(90.5, 11, 9, 12, "io", "Output", ["top-10", "item ids"])
+    ax.text(1, 3.2, "Blue: per-query retrieval and fusion.  Green: transductive step (one item is the gold of at most one query).  "
+            "Orange: learned re-ranking.", fontsize=6.6, color=TEXT2, va="center")
+    fig.savefig(FIG_DIR / "framework.png")
+    plt.close(fig)
+
+
+def fig_kaggle_progress():
+    """Kaggle public Recall@10 of the best submission after each stage of the pipeline."""
+    steps = [("A_test_bm25_nomask", "BM25"), ("B3_ft_msmarco_listwise", "dense\nbi-encoder (B3)"), ("C1_test_B3_alpha0.2", "fusion\ndense + BM25"),
+             ("C2_test_B3_a0.2_w0.3_t4", "+ train-review\nroute"), ("T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn", "+ T1"),
+             ("M3_test_C2_ce_ltr", "+ cross-encoder\nLTR stack"), ("M3_test_C2_ce_ltr_csls_sinkhorn", "+ T1 again")]
+    pts = []
+    for exp, label in steps:
+        if (RESULTS_DIR / f"{exp}.json").exists():
+            k = load(exp)["metrics"].get("kaggle_public_recall@10")
+            if k is not None:
+                pts.append((label, k))
+    if len(pts) < 2:
+        return
+    fig, ax = plt.subplots(figsize=(7.6, 3.3))
+    x = np.arange(len(pts))
+    ys = np.array([k for _, k in pts]) * 100
+    colors = [GRAY] + [BLUE] * 3 + [AQUA] + [ORANGE] + [AQUA]
+    ax.bar(x, ys, width=0.62, color=colors[:len(pts)], edgecolor="white", linewidth=1)
+    for i, y in enumerate(ys):
+        ax.text(i, y + 0.8, f"{y / 100:.3f}", ha="center", va="bottom", fontsize=7.5, color=TEXT)
+        if i:
+            ax.text(i, 3, f"+{(ys[i] - ys[i - 1]) / 100:.3f}", ha="center", va="bottom", fontsize=6.8, color="white", fontweight="bold")
+    ax.set_xticks(x, [l for l, _ in pts], fontsize=7)
+    ax.set_ylabel("Kaggle public Recall@10, %")
+    ax.set_ylim(0, 85)
+    ax.grid(axis="x", visible=False)
+    ax.set_title("Best submission after each stage (white: gain over the previous stage)", fontsize=8, loc="left", color=TEXT)
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "kaggle_progress.png")
+    plt.close(fig)
+
+
 def main():
     set_seed(42)
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff, fig_b_training, fig_c_fusion, fig_c_kaggle_fit, fig_c3, fig_t1,
-              fig_m3):
+              fig_m3, fig_framework, fig_kaggle_progress):
         f()
         print(f"built {f.__name__}")
 

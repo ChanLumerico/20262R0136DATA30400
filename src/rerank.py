@@ -1,4 +1,4 @@
-"""Cross-encoder re-ranker (experiment M2).
+"""Cross-encoder re-ranker (experiments M2, M4).
 
 The bi-encoder (B3) encodes the 5 reviews and an item separately and compares two vectors. A cross-encoder reads both
 in one sequence, [CLS] reviews [SEP] item [SEP], so every review token can attend to every item token (monoBERT,
@@ -19,6 +19,9 @@ Stages:
                test  top --test-depth of the best test ranking (T1, CSLS -> capacity Sinkhorn)
              -> results/<exp>.json, results/cands/<exp>_{val,test}.npz (candidates in first-stage order + logits),
                 submissions/<exp>.csv (test re-ranked by the cross-encoder alone)
+             --epoch-select val (M4): after every epoch the val candidates are scored and the epoch with the highest
+             val R@10 of the 2-fold LTR stack (first-stage score + cross-encoder, src.stack.cross_fit) is kept; on ties
+             the earlier epoch. The rule is fixed in code before the run (EPOCH_RULE).
   pick       initialization rule of the full run, fixed before the pilots ran -> results/M2_pilot.json:
              the pilot with the higher cross-encoder val R@10 wins; within PILOT_TIE, bert-base-uncased (the
              monoBERT initialization, and independent of B3's own errors)
@@ -28,6 +31,7 @@ Usage (the AWS notebook runs these):
   python -m src.rerank run --exp-id M2p_b3 --init checkpoints/B3_ft_msmarco_listwise/epoch_3 (same options)
   python -m src.rerank pick
   python -m src.rerank run --exp-id M2_ce --init auto
+  python -m src.rerank run --exp-id M4_ce --init bert-base-uncased --epochs 3 --epoch-select val --test-depth 50
 Smoke test (tiny random model, no download; a tiny dense experiment provides the "B3" negatives):
   python -m src.dense --model tiny-random --mode train --limit 64 --epochs 1 --batch-size 16 --exp-id smoke_m2_dense
   python -m src.rerank negatives --dense-exp smoke_m2_dense --limit 64
@@ -53,6 +57,8 @@ TEST_CANDS = "T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn"
 NEG_DEPTH = 50
 PILOT_IDS = ("M2p_bert", "M2p_b3")
 PILOT_TIE = 0.01
+EPOCH_RULE = ("after every epoch, score the val candidates; keep the epoch with the highest val R@10 of the 2-fold LTR stack "
+              "(first-stage score + cross-encoder logit, src.stack.cross_fit); on ties the earlier epoch")
 
 
 # ----------------------------------------------------------------------------- inputs
@@ -134,7 +140,7 @@ def load_model(init: str, tiny_texts: list):
 
 
 # ----------------------------------------------------------------------------- training and scoring
-def train_ce(model, P: Pieces, qids: list, gold: np.ndarray, pools: list, args, device, amp) -> list:
+def train_ce(model, P: Pieces, qids: list, gold: np.ndarray, pools: list, args, device, amp, on_epoch_end=None) -> list:
     model.to(device)
     if args.grad_ckpt == "on":
         model.gradient_checkpointing_enable()
@@ -181,6 +187,8 @@ def train_ce(model, P: Pieces, qids: list, gold: np.ndarray, pools: list, args, 
         history.append({"epoch": epoch, "train_loss": round(run_loss / max(1, steps_per_epoch), 4), "train_sec": round(sec, 1),
                         "train_seq_per_sec": round(n_seq / max(sec, 1e-9), 1)})
         print(f"  epoch {epoch} done: loss {history[-1]['train_loss']} in {sec:.0f}s", flush=True)
+        if on_epoch_end is not None:
+            history[-1].update(on_epoch_end(epoch))
     return history
 
 
@@ -305,7 +313,56 @@ def stage_run(args):
     P.add_items(catalog, np.concatenate([gold] + pools))
     print(f"[{args.exp_id}] init={init} device={device} amp={amp} train={len(qids):,} group={args.group} "
           f"max_len={args.max_len} query_budget={args.query_budget} ({time.time() - t0:.0f}s)", flush=True)
-    history = train_ce(model, P, qids, gold, pools, args, device, amp)
+
+    # val: C1 fused candidates, a fixed random subset of val queries (prepared first so that every epoch can be scored)
+    d = np.load(RESULTS_DIR / "cands" / f"{VAL_CANDS}.npz")
+    vq, vc = d["query_ids"].tolist(), d["item_idx"][:, :args.val_depth].astype(np.int64)
+    vs = d["scores"][:, :args.val_depth].astype(np.float64)
+    keep = np.arange(len(vq))
+    if smoke:
+        keep = keep[:args.limit]
+    elif args.val_limit and args.val_limit < len(vq):
+        keep = np.sort(np.random.default_rng(42).permutation(len(vq))[:args.val_limit])
+    vq, vc, vs = [vq[i] for i in keep], vc[keep], vs[keep]
+    vg = np.array([index[by_id[q]["item_id"]] for q in vq])
+    P.add_queries([by_id[q] for q in vq])
+    P.add_items(catalog, vc.ravel())
+    val_pairs = [(q, int(i)) for q, row in zip(vq, vc) for i in row]
+    ks = sorted({1, 10, args.val_depth})
+
+    def eval_val():
+        s, t = score(model, P, val_pairs, args, device, amp, "val")
+        s = s.reshape(vc.shape)
+        r = gold_ranks(vc, vg)
+        m = {"candidates": f"{VAL_CANDS} top-{args.val_depth}", "n_queries": len(vq),
+             "base": summarize(r, ks=ks), "ce": summarize(gold_ranks(rerank(vc, s), vg), ks=ks)}
+        if (r >= 0).sum() >= 10:  # the stack that the final submission uses (weights fitted out of fold)
+            from src.stack import cross_fit
+            m["stack_2fold"] = summarize(gold_ranks(rerank(vc, cross_fit(vs, s.astype(np.float64), r)[0]), vg), ks=ks)
+        return s, t, m
+
+    metrics, timing, extra = {}, {}, {}
+    best = {"key": -1.0}
+
+    def on_epoch_end(epoch):
+        s, t, m = eval_val()
+        key = m.get("stack_2fold", m["ce"])["recall@10"]
+        if key > best["key"]:
+            best.update(key=key, epoch=epoch, s=s, t=t, m=m,
+                        state={k: v.detach().to("cpu", copy=True) for k, v in model.state_dict().items()})
+        print(f"[{args.exp_id}] epoch {epoch} val R@10: first stage {m['base']['recall@10']:.4f}, cross-encoder {m['ce']['recall@10']:.4f}, "
+              f"stack {m.get('stack_2fold', {}).get('recall@10', float('nan')):.4f} (best so far: epoch {best['epoch']})", flush=True)
+        return {"val_ce_recall@10": m["ce"]["recall@10"], "val_stack_2fold_recall@10": m.get("stack_2fold", {}).get("recall@10"),
+                "val_sec": t["sec"]}
+
+    select = args.epoch_select == "val"
+    history = train_ce(model, P, qids, gold, pools, args, device, amp, on_epoch_end if select else None)
+    if select:
+        if best["epoch"] != args.epochs:
+            model.load_state_dict(best["state"])
+        s, timing["val"], metrics["val"] = best["s"], best["t"], best["m"]
+        extra["selected_epoch"], extra["epoch_rule"] = best["epoch"], EPOCH_RULE
+        best.pop("state")
     if not args.no_save:
         out = CKPT_DIR / args.exp_id / "final"
         out.mkdir(parents=True, exist_ok=True)
@@ -314,25 +371,8 @@ def stage_run(args):
         else:
             model.save_pretrained(out)
             tok.save_pretrained(out)
-
-    metrics, timing, extra = {}, {}, {}
-    # val: C1 fused candidates, a fixed random subset of val queries
-    d = np.load(RESULTS_DIR / "cands" / f"{VAL_CANDS}.npz")
-    vq, vc = d["query_ids"].tolist(), d["item_idx"][:, :args.val_depth].astype(np.int64)
-    keep = np.arange(len(vq))
-    if smoke:
-        keep = keep[:args.limit]
-    elif args.val_limit and args.val_limit < len(vq):
-        keep = np.sort(np.random.default_rng(42).permutation(len(vq))[:args.val_limit])
-    vq, vc = [vq[i] for i in keep], vc[keep]
-    vg = np.array([index[by_id[q]["item_id"]] for q in vq])
-    P.add_queries([by_id[q] for q in vq])
-    P.add_items(catalog, vc.ravel())
-    s, timing["val"] = score(model, P, [(q, int(i)) for q, row in zip(vq, vc) for i in row], args, device, amp, "val")
-    s = s.reshape(vc.shape)
-    ks = sorted({1, 10, args.val_depth})
-    metrics["val"] = {"candidates": f"{VAL_CANDS} top-{args.val_depth}", "n_queries": len(vq),
-                      "base": summarize(gold_ranks(vc, vg), ks=ks), "ce": summarize(gold_ranks(rerank(vc, s), vg), ks=ks)}
+    if not select:
+        s, timing["val"], metrics["val"] = eval_val()
     (out_dir / "cands").mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out_dir / "cands" / f"{args.exp_id}_val.npz", query_ids=np.array(vq), item_idx=vc.astype(np.int32), ce=s)
     print(f"[{args.exp_id}] val ({len(vq):,} queries, top-{args.val_depth}): R@10 first stage {metrics['val']['base']['recall@10']:.4f} "
@@ -378,6 +418,7 @@ def main():
     ap.add_argument("--query-budget", type=int, default=320, help="tokens shared by the 5 reviews (balanced truncation)")
     ap.add_argument("--group", type=int, default=8, help="1 gold + group-1 negatives per query")
     ap.add_argument("--epochs", type=int, default=1)
+    ap.add_argument("--epoch-select", choices=("last", "val"), default="last", help="val: score val after every epoch, keep the best (EPOCH_RULE)")
     ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--warmup", type=float, default=0.1)
     ap.add_argument("--queries-per-step", type=int, default=16)

@@ -1,20 +1,22 @@
-"""Experiment M3: learning-to-rank stack of the first-stage score and the cross-encoder, then T1 on test.
+"""Experiments M3/M4: learning-to-rank stack of the first-stage score and a cross-encoder, then T1 on test.
 
 Stage 1 (LTR): a conditional logit (listwise softmax with a linear scorer; the ListNet top-1 loss) over each query's
 candidate list, with two features: the fused first-stage score s (z-scored per query over the whole catalog, so it has
-the same scale on val and test) and the raw cross-encoder logit c (M2). P(d | q) = softmax_d(w_s s + w_c c); (w_s, w_c)
-are the maximum-likelihood estimate of the gold on the 2,000 val queries (C1 top-50, cross-encoder scored by M2).
+the same scale on val and test) and the raw cross-encoder logit c. P(d | q) = softmax_d(w_s s + w_c c); (w_s, w_c)
+are the maximum-likelihood estimate of the gold on the 2,000 val queries (C1 top-50, scored by the cross-encoder).
 The weights also fix the score scale. The val estimate is reported with 2-fold cross-fitting (fit on one half,
 evaluate on the other).
 Stage 2 (T1): CSLS followed by capacity-constrained Sinkhorn (src.transductive) on the stacked score, with the pool =
-all test queries and K = the test list depth (30); beta is fitted on the val stacked score cut to the same depth.
+all test queries and K = the test list depth; beta is fitted on the val stacked score cut to the same depth.
 
-Test inputs: results/cands/M2_ce_test.npz (cross-encoder logits for the top-30 of the T1 submission) and the C2 fused
+Test inputs: results/cands/<ce>_test.npz (cross-encoder logits for the top-K of the T1 submission) and the C2 fused
 score of the same items (results/cands/C2_test_B3_a0.2_w0.3_t4.npz; the T1 list is a re-ordering of its top-100).
 The train-review route inside C2 cannot be validated on val (val golds are train items), so its Kaggle-chosen weight
 is kept and only the cross-encoder weight relative to the first-stage score is learned.
-Usage: python -m src.stack
+Usage: python -m src.stack                        (M3: cross-encoder M2_ce, top-30)
+       python -m src.stack --ce M4_ce --tag M4    (M4: cross-encoder trained 3 epochs, top-50)
 """
+import argparse
 import json
 import time
 
@@ -26,11 +28,9 @@ from src.metrics import gold_ranks, summarize
 from src.transductive import csls, fit_beta, method_scores, rerank, shared_top1, val_cands
 
 VAL_FIRST = "C1_B3_alpha0.2"                          # val first-stage candidates (top-100, fused score)
-VAL_CE = "M2_ce_val"                                   # cross-encoder logits for their top-50
 TEST_FIRST = "C2_test_B3_a0.2_w0.3_t4"                 # test first-stage fused score (best fusion, with the review route)
-TEST_CE = "M2_ce_test"                                 # cross-encoder logits for the top-30 of the T1 submission
-T1_REF = "T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn"    # previous best submission, for the diagnostics
-CE_REF = "M2_ce"                                       # cross-encoder alone, for the diagnostics
+T1_REF = "T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn"    # best submission before the cross-encoder, for the diagnostics
+M3_REF = "M3_test_C2_ce_ltr_csls_sinkhorn"             # best submission with the 1-epoch cross-encoder, for the diagnostics
 
 
 def nll(w, S, C, r):
@@ -45,28 +45,34 @@ def fit_ltr(S, C, r) -> np.ndarray:
     return minimize(nll, x0=[1.0, 0.5], args=(S[m], C[m], r[m]), method="L-BFGS-B").x
 
 
+def cross_fit(S, C, r, seed: int = 42):
+    """2-fold cross-fitted stacked scores (each half scored by weights fitted on the other half) and the fold weights."""
+    perm = np.random.default_rng(seed).permutation(len(r))
+    half = np.zeros(len(r), bool)
+    half[perm[: len(r) // 2]] = True
+    cross, fold_w = np.zeros_like(S), []
+    for tr in (half, ~half):
+        wf = fit_ltr(S[tr], C[tr], r[tr])
+        cross[~tr] = wf[0] * S[~tr] + wf[1] * C[~tr]
+        fold_w.append([round(float(x), 4) for x in wf])
+    return cross, fold_w
+
+
 def cut(idx, score, k):
     o = np.argsort(-score, 1, kind="stable")[:, :k]
     return np.take_along_axis(idx, o, 1), np.take_along_axis(score, o, 1)
 
 
-def validate():
+def validate(ce: str):
     vi, vs, vg = val_cands(VAL_FIRST)
-    d = np.load(RESULTS_DIR / "cands" / f"{VAL_CE}.npz")
+    d = np.load(RESULTS_DIR / "cands" / f"{ce}_val.npz")
     C = d["ce"].astype(np.float64)
     L = C.shape[1]
     I, S = vi[:, :L], vs[:, :L]
     assert (d["item_idx"] == I).all(), "cross-encoder val list differs from the first-stage top-L"
     r = gold_ranks(I, vg)
     w = fit_ltr(S, C, r)
-    perm = np.random.default_rng(42).permutation(len(vg))
-    half = np.zeros(len(vg), bool)
-    half[perm[: len(vg) // 2]] = True
-    cross, fold_w = np.zeros_like(S), []
-    for tr in (half, ~half):
-        wf = fit_ltr(S[tr], C[tr], r[tr])
-        cross[~tr] = wf[0] * S[~tr] + wf[1] * C[~tr]
-        fold_w.append([round(float(x), 4) for x in wf])
+    cross, fold_w = cross_fit(S, C, r)
     ks = (1, 10, 30)
     val = {"candidates": f"{VAL_FIRST} top-{L}", "n_queries": int(len(vg)),
            "first_stage": summarize(gold_ranks(rerank(I, S), vg), ks), "cross_encoder": summarize(gold_ranks(rerank(I, C), vg), ks),
@@ -78,16 +84,19 @@ def validate():
                            **{name: round(float(np.mean((a[(r >= lo) & (r < hi)] >= 0) & (a[(r >= lo) & (r < hi)] < 10))), 4)
                               for name, a in after.items()}}
         for lo, hi in ((0, 1), (1, 10), (10, 20), (20, L))}
-    # T1 calibration on the stacked score cut to the test depth; T1 on the 2,000-query val pool for reference
     stacked = w[0] * S + w[1] * C
     return w, fold_w, val, I, stacked, vg
 
 
 def main():
     set_seed(42)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--ce", default="M2_ce", help="cross-encoder experiment: results/cands/<ce>_{val,test}.npz")
+    ap.add_argument("--tag", default="M3", help="submission prefix: <tag>_test_C2_ce_{ltr,ltr_csls_sinkhorn}")
+    args = ap.parse_args()
     t0 = time.time()
-    w, fold_w, val, vI, vstack, vg = validate()
-    dce = np.load(RESULTS_DIR / "cands" / f"{TEST_CE}.npz")
+    w, fold_w, val, vI, vstack, vg = validate(args.ce)
+    dce = np.load(RESULTS_DIR / "cands" / f"{args.ce}_test.npz")
     qids, idx, C = dce["query_ids"].tolist(), dce["item_idx"].astype(np.int64), dce["ce"].astype(np.float64)
     K = idx.shape[1]
     vI_k, vS_k = cut(vI, vstack, K)
@@ -122,14 +131,17 @@ def main():
             out[qpos[f[0]]] = [item_of[x] for x in f[1:]]
         return out
 
-    refs = {"T1": top10_of(T1_REF), "CE": top10_of(CE_REF)}
-    config = {"val_first_stage": VAL_FIRST, "val_cross_encoder": VAL_CE, "test_first_stage": TEST_FIRST, "test_cross_encoder": TEST_CE,
-              "test_candidates": f"{T1_REF} top-{K}", "w_first_stage": round(float(w[0]), 4), "w_cross_encoder": round(float(w[1]), 4),
+    names = {m: f"{args.tag}_test_C2_ce_{m}" for m in scores}
+    refs = {"T1": T1_REF, "CE": args.ce, "M3": M3_REF}
+    refs = {k: top10_of(v) for k, v in refs.items() if (SUBMISSION_DIR / f"{v}.csv").exists() and v not in names.values()}
+    config = {"val_first_stage": VAL_FIRST, "val_cross_encoder": f"{args.ce}_val", "test_first_stage": TEST_FIRST,
+              "test_cross_encoder": f"{args.ce}_test", "test_candidates": f"{T1_REF} top-{K}",
+              "w_first_stage": round(float(w[0]), 4), "w_cross_encoder": round(float(w[1]), 4),
               "w_folds": fold_w, "fit": "conditional logit (listwise softmax, linear), MLE of the gold on val",
               "beta": round(beta, 4), "beta_csls": round(beta_csls, 4), "K": int(K), "pool": "all test queries"}
     for m, sc in scores.items():
         new = rerank(idx, sc)
-        name = f"M3_test_C2_ce_{m}"
+        name = names[m]
         preds = {q["query_id"]: [ids[j] for j in new[qpos[q["query_id"]], :TOP_K]] for q in test_q}
         path = SUBMISSION_DIR / f"{name}.csv"
         write_submission(preds, test_q, set(ids), path)
