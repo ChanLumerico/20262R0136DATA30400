@@ -431,6 +431,53 @@ def fig_m3():
     plt.close(fig)
 
 
+def fig_m4():
+    """M4 training process: train loss and val Recall@10 after every epoch (cross-encoder alone and the 2-fold LTR stack)."""
+    if not (RESULTS_DIR / "M4_ce.json").exists():
+        return
+    d, m2 = load("M4_ce"), load("M2_ce")
+    hist, sel = d["history"], d.get("selected_epoch")
+    ep = [h["epoch"] for h in hist]
+    base = d["metrics"]["val"]["base"]["recall@10"]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(8.4, 3.3))
+    a1.plot(ep, [h["train_loss"] for h in hist], color=ORANGE, lw=2, marker="o", ms=5, label="M4: 3-epoch schedule")
+    a1.plot([1], [m2["history"][0]["train_loss"]], ls="none", marker="o", ms=6, mfc="white", mec=ORANGE, mew=1.5, label="M2: 1-epoch schedule")
+    a1.axhline(np.log(8), color=GRAY, lw=1, ls="--")
+    a1.text(3.05, np.log(8) - 0.05, "random guess (ln 8)", fontsize=7, color=TEXT2, ha="right", va="top")
+    for h in hist:
+        a1.annotate(f"{h['train_loss']:.2f}", (h["epoch"], h["train_loss"]), xytext=(6, 4), textcoords="offset points", fontsize=7, color=TEXT)
+    a1.set_xticks(ep)
+    a1.set_xlim(0.7, 3.3)
+    a1.set_ylim(0, 2.3)
+    a1.set_xlabel("Epoch (18,000 train queries each)")
+    a1.set_ylabel("Train loss (listwise, 1 gold + 7 negatives)")
+    a1.legend(fontsize=7, loc="lower left")
+    a1.set_title("Training loss", fontsize=8, loc="left", color=TEXT)
+    for key, color, label, m2v in (("val_ce_recall@10", ORANGE, "cross-encoder alone", m2["metrics"]["val"]["ce"]["recall@10"]),
+                                   ("val_stack_2fold_recall@10", BLUE, "LTR stack (2-fold)", load("M3_test_C2_ce_ltr")["metrics"]["val"]["ltr_2fold"]["recall@10"])):
+        ys = [100 * h[key] for h in hist]
+        a2.plot(ep, ys, color=color, lw=2, marker="o", ms=5, label=label)
+        a2.plot([1], [100 * m2v], ls="none", marker="o", ms=6, mfc="white", mec=color, mew=1.5)
+        for e, y in zip(ep, ys):
+            a2.annotate(f"{y:.1f}", (e, y), xytext=(6, -10 if color == ORANGE else 4), textcoords="offset points", fontsize=7, color=TEXT)
+    a2.axhline(100 * base, color=GRAY, lw=1, ls="--")
+    a2.text(0.75, 100 * base + 0.3, f"first stage (C1) {100 * base:.2f}", fontsize=7, color=TEXT2, va="bottom")
+    if sel:
+        a2.axvline(sel, color=TEXT2, lw=0.8, ls=":")
+        a2.text(sel - 0.05, 66.9, "selected\n(rule fixed\nbefore the run)", fontsize=6.5, color=TEXT2, ha="right", va="top")
+    a2.plot([], [], ls="none", marker="o", ms=6, mfc="white", mec=TEXT2, mew=1.5, label="M2 (1-epoch schedule)")
+    a2.set_xticks(ep)
+    a2.set_xlim(0.7, 3.3)
+    a2.set_ylim(60, 72)
+    a2.set_xlabel("Epoch")
+    a2.set_ylabel("Val Recall@10 (2,000 queries, top-50), %")
+    a2.legend(fontsize=7, loc="lower right")
+    a2.set_title("Validation after every epoch", fontsize=8, loc="left", color=TEXT)
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "m4_training.png")
+    plt.close(fig)
+
+
 def fig_framework():
     """Framework diagram of the final pipeline (no data; the structure of src/fusion.py, transductive.py, rerank.py, stack.py)."""
     from matplotlib.patches import FancyBboxPatch
@@ -528,7 +575,7 @@ def main():
     set_seed(42)
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff, fig_b_training, fig_c_fusion, fig_c_kaggle_fit, fig_c3, fig_t1,
-              fig_m3, fig_framework, fig_kaggle_progress):
+              fig_m3, fig_m4, fig_framework, fig_kaggle_progress):
         f()
         print(f"built {f.__name__}")
 

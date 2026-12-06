@@ -36,12 +36,15 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 23 | `M2_ce.csv` | Cross-encoder(`bert-base-uncased`, listwise LCE, hard negative 7개)로 #21의 top-30만 다시 정렬 (단독 ablation). 기대 약 0.686 | 0.6585 | **0.71074** | [23](subs/23_M2_cross_encoder.md) |
 | 24 | `M3_test_C2_ce_ltr_csls_sinkhorn.csv` | #13의 1단계 점수 + cross-encoder를 val에서 학습한 conditional logit으로 결합, 그 위에 T1 (main). 기대 약 0.754 | 0.6885 / 0.696♯ | **0.75375** (best) | [24](subs/24_M3_ltr_stack.md) |
 | 25 | `M3_test_C2_ce_ltr.csv` | #24에서 T1을 뺀 stack만 (cross-encoder 위 T1의 기여를 보는 ablation). 기대 약 0.725 | 0.6885♯ | **0.74740** | [24](subs/24_M3_ltr_stack.md) |
+| 26 | `M4_test_C2_ce_ltr_csls_sinkhorn.csv` | #24와 같은 pipeline에서 cross-encoder를 3 epoch 학습(epoch는 실행 전에 고정한 규칙으로 선택)하고 test 후보를 top-50으로 늘림 (main). 기대 약 0.773 | 0.704 / 0.707♯ | pending | [26](subs/26_M4_three_epochs.md) |
+| 27 | `M4_test_C2_ce_ltr.csv` | #26에서 T1을 뺀 stack만 (ablation). 기대 약 0.770 | 0.704♯ | pending | [26](subs/26_M4_three_epochs.md) |
+| 28 | `M4_ce.csv` | M4 cross-encoder 점수만으로 #21의 top-50을 정렬 (ablation, #23과 비교). 기대 약 0.728 | 0.681 | pending | [26](subs/26_M4_three_epochs.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
 ‡ V1과 V2\*의 평균. V2\*는 dense와 BM25에는 review 5개를, review 경로에만 review 0–2번을 쓴다. 노트 09 참조.
 ¶ C1 val(2,000 query)에서의 변화량. Test 규모(19,858 query)의 효과는 val로 잴 수 없어서 BM25 testbed(train query 20,000개)로 쟀다. 노트 21 참조.
-♯ Stack 가중치를 val의 한쪽 절반으로 학습하고 다른 절반에서 잰 값(2-fold). 1단계는 C1이다(review route는 val에서 검증할 수 없음). 0.696은 val pool 2,000에서 T1까지 적용한 값. 노트 24 참조.
+♯ Stack 가중치를 val의 한쪽 절반으로 학습하고 다른 절반에서 잰 값(2-fold). 1단계는 C1이다(review route는 val에서 검증할 수 없음). "/" 뒤의 값(0.696, 0.707)은 val pool 2,000에서 T1까지 적용한 값. 노트 24, 26 참조.
 § B3all은 val 상품을 학습에 썼으므로 validation이 불가능하다. Hyperparameter는 B3로 검증한 값을 그대로 쓴다.
 
 ## Figures
@@ -59,6 +62,7 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | ![](figures/t1_transductive.png) | T1: pool(함께 보는 query 수)이 커질수록 transductive re-ranking의 이득이 커진다(BM25 testbed). 오른쪽은 top-1 공유율 대비 고친 오류 비율과 test의 위치 |
 | ![](figures/c3_fusion.png) | C3: lexical review 경로(C2 grid), lexical + dense review route, dense review route로 대체한 경우의 V1(비용) 대 V2\*(이득) |
 | ![](figures/m3_reranker.png) | M2/M3: val에서 1단계, cross-encoder 단독, LTR stack의 recall과, 1단계 정답 순위별로 re-ranking 후 top-10에 든 비율 |
+| ![](figures/m4_training.png) | M4: cross-encoder의 epoch별 train loss와 val R@10(단독, 2-fold stack). 속이 빈 점은 M2(1-epoch schedule). Epoch는 실행 전에 고정한 규칙으로 선택 |
 | ![](figures/framework.png) | 최종 pipeline의 framework: 1단계 후보 생성(B3 dense, BM25, train-review route의 z-score fusion) → T1 → cross-encoder → learning-to-rank stack → T1. 각 학습 요소에 쓴 데이터 표시 |
 | ![](figures/kaggle_progress.png) | 단계별 best 제출의 Kaggle public Recall@10과 직전 단계 대비 이득 (pipeline 순서) |
 
