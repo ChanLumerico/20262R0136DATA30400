@@ -47,6 +47,7 @@ To be filled in: `bash scripts/run.sh` will run the full pipeline and write `out
 | `src/transductive.py` | Experiment T1: transductive re-ranking of test candidates (CSLS hubness correction, capacity-constrained Sinkhorn) and its density-matched BM25 testbed |
 | `src/rerank.py` | Experiment M2: cross-encoder re-ranker (hard negatives, listwise training, scoring of val/test candidate lists, pilot rule for the initialization) |
 | `notebooks/aws_M2_reranker.ipynb` | One-click AWS run for M2: smoke test, hard negatives, two initialization pilots, full cross-encoder, push |
+| `src/stack.py` | Experiment M3: learning-to-rank stack (conditional logit fitted on val) of the first-stage score and the cross-encoder, then T1 on test (runs locally on CPU) |
 | `src/analysis_c3.py` | C3 diagnostics: exact duplicate reviews and truncation of review concatenations (aggregates only) |
 | `report/` | Per-submission notes (what, why, theory, expectation, result) and figures |
 | `scripts/` | Entry-point shell scripts (`exp_a.sh`) |

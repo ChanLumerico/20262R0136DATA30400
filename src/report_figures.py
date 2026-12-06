@@ -389,10 +389,53 @@ def fig_t1():
     plt.close(fig)
 
 
+def fig_m3():
+    """M2/M3 on val: the cross-encoder alone and the LTR stack, overall and by the first-stage rank of the gold."""
+    name = "M3_test_C2_ce_ltr_csls_sinkhorn"
+    if not (RESULTS_DIR / f"{name}.json").exists():
+        return
+    v = load(name)["metrics"]["val"]
+    methods = (("first_stage", GRAY, "first stage (C1 fusion)"), ("cross_encoder", ORANGE, "cross-encoder alone (M2)"),
+               ("ltr_2fold", BLUE, "LTR: first stage + cross-encoder (M3)"))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(8.6, 3.4), gridspec_kw={"width_ratios": [1, 1.6]})
+    w = 0.26
+    for j, (key, color, label) in enumerate(methods):
+        ys = [100 * v[key][f"recall@{k}"] for k in (1, 10)]
+        xs = np.arange(2) + (j - 1) * (w + 0.02)
+        a1.bar(xs, ys, width=w, color=color, label=label, edgecolor="white", linewidth=1)
+        for x, y in zip(xs, ys):
+            a1.text(x, y + 0.8, f"{y:.1f}", ha="center", va="bottom", fontsize=7, color=TEXT)
+    a1.set_xticks(range(2), ["Recall@1", "Recall@10"])
+    a1.set_ylabel("Val (2,000 queries, top-50 list), %")
+    a1.set_ylim(0, 80)
+    a1.grid(axis="x", visible=False)
+    a1.set_title("Val recall", fontsize=8, loc="left", color=TEXT)
+    b = v["top10_by_first_stage_rank"]
+    keys = list(b)
+    for j, (key, color, label) in enumerate(methods):
+        ys = [100 * b[k][key] for k in keys]
+        xs = np.arange(len(keys)) + (j - 1) * (w + 0.02)
+        a2.bar(xs, ys, width=w, color=color, label=label, edgecolor="white", linewidth=1)
+        for x, y in zip(xs, ys):
+            a2.text(x, y + 0.8, f"{y:.0f}", ha="center", va="bottom", fontsize=7, color=TEXT)
+    a2.set_xticks(range(len(keys)), [f"rank {k}\n(n={b[k]['n']})" if k.split("-")[0] != k.split("-")[1] else f"rank 1\n(n={b[k]['n']})" for k in keys])
+    a2.set_xlabel("Rank of the gold under the first stage")
+    a2.set_ylabel("Gold in the top-10 after re-ranking, %")
+    a2.set_ylim(0, 118)
+    a2.set_yticks(range(0, 101, 20))
+    a2.grid(axis="x", visible=False)
+    a2.legend(fontsize=7, loc="upper right")
+    a2.set_title("Where the gains come from (LTR fitted out of fold)", fontsize=8, loc="left", color=TEXT)
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "m3_reranker.png")
+    plt.close(fig)
+
+
 def main():
     set_seed(42)
     FIG_DIR.mkdir(parents=True, exist_ok=True)
-    for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff, fig_b_training, fig_c_fusion, fig_c_kaggle_fit, fig_c3, fig_t1):
+    for f in (fig_a_runs, fig_a4_grid, fig_recall_curve, fig_val_vs_kaggle, fig_a7_tradeoff, fig_b_training, fig_c_fusion, fig_c_kaggle_fit, fig_c3, fig_t1,
+              fig_m3):
         f()
         print(f"built {f.__name__}")
 
