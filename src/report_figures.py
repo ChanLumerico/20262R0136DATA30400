@@ -518,14 +518,14 @@ def fig_framework():
         arrow((45, y + 4.75), (50, 52.5))
     box(50, 45.5, 22, 14, "route", "z-score fusion", ["$z_d + 0.2\\,z_b + 0.3\\,\\max(0, z_r - 4)$", "top-100 per query"])
     arrow((72, 52.5), (76, 52.5))
-    box(76, 45.5, 23.5, 14, "t1", "T1 re-ranking", ["CSLS, then capacity Sinkhorn", "pool: all 19,858 test queries", "keep the top-K"])
+    box(76, 45.5, 23.5, 14, "t1", "T1 re-ranking", ["CSLS, then capacity Sinkhorn", "pool: all 19,858 test queries", "keep the top-50"])
     # top-K list -> cross-encoder (wraps to the second row); first-stage score s -> stack (dashed)
     path([(87.75, 45.5), (87.75, 34), (14, 34), (14, 25)])
-    ax.text(73, 34.6, "top-K candidates of every query", fontsize=6.6, color=TEXT2, ha="center", va="bottom")
+    ax.text(73, 34.6, "top-50 candidates of every query", fontsize=6.6, color=TEXT2, ha="center", va="bottom")
     path([(57, 45.5), (57, 25)], ls="--")
     ax.text(57.8, 40.5, "first-stage score s", fontsize=6.6, color=TEXT2, ha="left", va="center")
     box(1, 9, 26, 16, "rerank", "Cross-encoder", ["bert-base-uncased, 1 logit c", "[CLS] reviews [SEP] item [SEP]",
-                                                   "loss: 1 gold vs. 7 hard negatives"], "trained: 18k train queries")
+                                                   "loss: 1 gold vs. 7 hard negatives"], "trained: 18k train queries, 3 epochs")
     arrow((27, 17), (33, 17))
     box(33, 9, 27, 16, "rerank", "Learning-to-rank stack", ["$w_s\\,s + w_c\\,c$", "conditional logit (listwise softmax)"],
         "fitted: 2k val queries, 2 weights")
@@ -543,7 +543,7 @@ def fig_kaggle_progress():
     """Kaggle public Recall@10 of the best submission after each stage of the pipeline."""
     steps = [("A_test_bm25_nomask", "BM25"), ("B3_ft_msmarco_listwise", "dense\nbi-encoder (B3)"), ("C1_test_B3_alpha0.2", "fusion\ndense + BM25"),
              ("C2_test_B3_a0.2_w0.3_t4", "+ train-review\nroute"), ("T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn", "+ T1"),
-             ("M3_test_C2_ce_ltr", "+ cross-encoder\nLTR stack"), ("M3_test_C2_ce_ltr_csls_sinkhorn", "+ T1 again")]
+             ("M4_test_C2_ce_ltr", "+ cross-encoder\nLTR stack"), ("M4_test_C2_ce_ltr_csls_sinkhorn", "+ T1 again")]
     pts = []
     for exp, label in steps:
         if (RESULTS_DIR / f"{exp}.json").exists():

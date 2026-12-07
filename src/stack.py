@@ -1,4 +1,4 @@
-"""Experiments M3/M4: learning-to-rank stack of the first-stage score and a cross-encoder, then T1 on test.
+"""Experiments M3/M4/M4k100: learning-to-rank stack of the first-stage score and a cross-encoder, then T1 on test.
 
 Stage 1 (LTR): a conditional logit (listwise softmax with a linear scorer; the ListNet top-1 loss) over each query's
 candidate list, with two features: the fused first-stage score s (z-scored per query over the whole catalog, so it has
@@ -13,8 +13,9 @@ Test inputs: results/cands/<ce>_test.npz (cross-encoder logits for the top-K of 
 score of the same items (results/cands/C2_test_B3_a0.2_w0.3_t4.npz; the T1 list is a re-ordering of its top-100).
 The train-review route inside C2 cannot be validated on val (val golds are train items), so its Kaggle-chosen weight
 is kept and only the cross-encoder weight relative to the first-stage score is learned.
-Usage: python -m src.stack                        (M3: cross-encoder M2_ce, top-30)
-       python -m src.stack --ce M4_ce --tag M4    (M4: cross-encoder trained 3 epochs, top-50)
+Usage: python -m src.stack                                (M3: cross-encoder M2_ce, top-30)
+       python -m src.stack --ce M4_ce --tag M4            (M4: cross-encoder trained 3 epochs, top-50)
+       python -m src.stack --ce M4k100_ce --tag M4k100    (M4 weights, lists scored down to rank 100)
 """
 import argparse
 import json
@@ -31,6 +32,7 @@ VAL_FIRST = "C1_B3_alpha0.2"                          # val first-stage candidat
 TEST_FIRST = "C2_test_B3_a0.2_w0.3_t4"                 # test first-stage fused score (best fusion, with the review route)
 T1_REF = "T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn"    # best submission before the cross-encoder, for the diagnostics
 M3_REF = "M3_test_C2_ce_ltr_csls_sinkhorn"             # best submission with the 1-epoch cross-encoder, for the diagnostics
+M4_REF = "M4_test_C2_ce_ltr_csls_sinkhorn"             # best submission with the 3-epoch cross-encoder (top-50), for the diagnostics
 
 
 def nll(w, S, C, r):
@@ -83,7 +85,7 @@ def validate(ce: str):
         f"{lo + 1}-{hi}": {"n": int(((r >= lo) & (r < hi)).sum()),
                            **{name: round(float(np.mean((a[(r >= lo) & (r < hi)] >= 0) & (a[(r >= lo) & (r < hi)] < 10))), 4)
                               for name, a in after.items()}}
-        for lo, hi in ((0, 1), (1, 10), (10, 20), (20, L))}
+        for lo, hi in ((0, 1), (1, 10), (10, 20), (20, min(L, 50))) + (((50, L),) if L > 50 else ())}
     stacked = w[0] * S + w[1] * C
     return w, fold_w, val, I, stacked, vg
 
@@ -132,7 +134,7 @@ def main():
         return out
 
     names = {m: f"{args.tag}_test_C2_ce_{m}" for m in scores}
-    refs = {"T1": T1_REF, "CE": args.ce, "M3": M3_REF}
+    refs = {"T1": T1_REF, "CE": args.ce, "M3": M3_REF, "M4": M4_REF}
     refs = {k: top10_of(v) for k, v in refs.items() if (SUBMISSION_DIR / f"{v}.csv").exists() and v not in names.values()}
     config = {"val_first_stage": VAL_FIRST, "val_cross_encoder": f"{args.ce}_val", "test_first_stage": TEST_FIRST,
               "test_cross_encoder": f"{args.ce}_test", "test_candidates": f"{T1_REF} top-{K}",

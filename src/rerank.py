@@ -1,4 +1,4 @@
-"""Cross-encoder re-ranker (experiments M2, M4).
+"""Cross-encoder re-ranker (experiments M2, M4, M4k100).
 
 The bi-encoder (B3) encodes the 5 reviews and an item separately and compares two vectors. A cross-encoder reads both
 in one sequence, [CLS] reviews [SEP] item [SEP], so every review token can attend to every item token (monoBERT,
@@ -22,6 +22,9 @@ Stages:
              --epoch-select val (M4): after every epoch the val candidates are scored and the epoch with the highest
              val R@10 of the 2-fold LTR stack (first-stage score + cross-encoder, src.stack.cross_fit) is kept; on ties
              the earlier epoch. The rule is fixed in code before the run (EPOCH_RULE).
+  extend     (M4k100) no training: the saved weights of --exp-id score ranks [stored depth, --depth) of the same val and
+             test lists; the logits are appended to the stored ones -> results/cands/<out-id>_{val,test}.npz,
+             results/<out-id>.json. A sample of stored pairs is re-scored first and must match (--check-tol).
   pick       initialization rule of the full run, fixed before the pilots ran -> results/M2_pilot.json:
              the pilot with the higher cross-encoder val R@10 wins; within PILOT_TIE, bert-base-uncased (the
              monoBERT initialization, and independent of B3's own errors)
@@ -32,6 +35,7 @@ Usage (the AWS notebook runs these):
   python -m src.rerank pick
   python -m src.rerank run --exp-id M2_ce --init auto
   python -m src.rerank run --exp-id M4_ce --init bert-base-uncased --epochs 3 --epoch-select val --test-depth 50
+  python -m src.rerank extend --exp-id M4_ce --out-id M4k100_ce --depth 100
 Smoke test (tiny random model, no download; a tiny dense experiment provides the "B3" negatives):
   python -m src.dense --model tiny-random --mode train --limit 64 --epochs 1 --batch-size 16 --exp-id smoke_m2_dense
   python -m src.rerank negatives --dense-exp smoke_m2_dense --limit 64
@@ -406,10 +410,98 @@ def stage_run(args):
     print(f"[{args.exp_id}] done in {time.time() - t0:.0f}s")
 
 
+def stage_extend(args):
+    """Score ranks [D0, --depth) of the same val/test candidate lists with the saved weights of --exp-id, append them
+    to its stored top-D0 logits -> results/cands/<out-id>_{val,test}.npz and results/<out-id>.json. No training.
+    Before the long test pass, a sample of the stored top-D0 pairs is scored again; the run stops if the reloaded
+    weights do not reproduce the stored logits (within --check-tol)."""
+    smoke, t0 = args.limit is not None, time.time()
+    out_dir = SMOKE_DIR if smoke else RESULTS_DIR
+    src_id, out_id = args.exp_id, args.out_id
+    rc = find_result(src_id, smoke)["config"]
+    ckpt = CKPT_DIR / src_id / "final"
+    if not ckpt.exists():
+        raise SystemExit(f"{ckpt} not found: the weights of {src_id} are needed (they are written by `run` and are not in git)")
+    old = {s: np.load(out_dir / "cands" / f"{src_id}_{s}.npz") for s in ("val", "test")}
+    catalog, train, test, _ = load_all()
+    index = {c["item_id"]: k for k, c in enumerate(catalog)}
+    by_id = {q["query_id"]: q for q in train}
+    test_by_id = {q["query_id"]: q for q in test}
+    device = get_device(args.device)
+    amp = args.amp == "on" or (args.amp == "auto" and device.type == "cuda")
+    if rc["init"] == TINY:
+        tok, model = load_model(TINY, [c.get("title") or "" for c in catalog])
+        model.load_state_dict(torch.load(ckpt / "tiny_model.pt", map_location="cpu"))
+    else:
+        tok, model = load_model(str(ckpt), [])
+    P = Pieces(tok, rc["max_len"], rc["query_budget"])
+    env = {"device": str(device), "amp": amp, "torch": torch.__version__, "python": platform.python_version(),
+           "gpu": torch.cuda.get_device_name(0) if device.type == "cuda" else None}
+
+    def lists(name, qids):
+        d = np.load(RESULTS_DIR / "cands" / f"{name}.npz")
+        pos = {q: i for i, q in enumerate(d["query_ids"].tolist())}
+        rows = [pos[q] for q in qids]
+        if d["item_idx"].shape[1] < args.depth:
+            raise SystemExit(f"{name} has only {d['item_idx'].shape[1]} candidates per query")
+        return d["item_idx"][rows, :args.depth].astype(np.int64), d["scores"][rows, :args.depth].astype(np.float64)
+
+    vq, tq = old["val"]["query_ids"].tolist(), old["test"]["query_ids"].tolist()
+    (vc, vs), (tc, _) = lists(VAL_CANDS, vq), lists(TEST_CANDS, tq)
+    D0 = old["val"]["item_idx"].shape[1]
+    assert old["test"]["item_idx"].shape[1] == D0 < args.depth, f"stored depth {D0}, requested {args.depth}"
+    assert (old["val"]["item_idx"] == vc[:, :D0]).all() and (old["test"]["item_idx"] == tc[:, :D0]).all(), \
+        "stored candidates differ from the head of the candidate lists"
+    vg = np.array([index[by_id[q]["item_id"]] for q in vq])
+    P.add_queries([by_id[q] for q in vq] + [test_by_id[q] for q in tq])
+    P.add_items(catalog, np.concatenate((vc.ravel(), tc.ravel())))
+    print(f"[{out_id}] weights {ckpt.relative_to(ROOT)}, ranks {D0 + 1}-{args.depth}: val {len(vq):,} x {args.depth - D0}, "
+          f"test {len(tq):,} x {args.depth - D0} ({time.time() - t0:.0f}s)", flush=True)
+
+    # 1. the reloaded weights must reproduce the stored logits
+    nq, nr = min(200, len(vq)), min(5, D0)
+    chk, _ = score(model, P, [(q, int(i)) for q, row in zip(vq[:nq], vc[:nq, :nr]) for i in row], args, device, amp, "check")
+    ref = old["val"]["ce"][:nq, :nr].ravel()
+    diff = np.abs(chk - ref)
+    check = {"pairs": int(len(ref)), "max_abs_diff": round(float(diff.max()), 5), "mean_abs_diff": round(float(diff.mean()), 5),
+             "logit_std": round(float(ref.std()), 4), "tol": args.check_tol}
+    print(f"[{out_id}] check against the stored logits: {check}", flush=True)
+    if check["max_abs_diff"] > args.check_tol:
+        raise SystemExit(f"the weights in {ckpt} do not reproduce the stored {src_id} logits: {check}")
+
+    # 2. val and test, ranks D0+1..depth
+    timing = {}
+    sv, timing["val"] = score(model, P, [(q, int(i)) for q, row in zip(vq, vc[:, D0:]) for i in row], args, device, amp, "val")
+    ce_v = np.concatenate((old["val"]["ce"], sv.reshape(len(vq), -1)), 1).astype(np.float32)
+    st, timing["test"] = score(model, P, [(q, int(i)) for q, row in zip(tq, tc[:, D0:]) for i in row], args, device, amp, "test")
+    ce_t = np.concatenate((old["test"]["ce"], st.reshape(len(tq), -1)), 1).astype(np.float32)
+    (out_dir / "cands").mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(out_dir / "cands" / f"{out_id}_val.npz", query_ids=np.array(vq), item_idx=vc.astype(np.int32), ce=ce_v)
+    np.savez_compressed(out_dir / "cands" / f"{out_id}_test.npz", query_ids=np.array(tq), item_idx=tc.astype(np.int32), ce=ce_t)
+
+    ks = sorted({1, 10, D0, args.depth})
+    r = gold_ranks(vc, vg)
+    val = {"candidates": f"{VAL_CANDS} top-{args.depth}", "n_queries": len(vq), "base": summarize(r, ks=ks),
+           "ce": summarize(gold_ranks(rerank(vc, ce_v), vg), ks=ks)}
+    if (r >= 0).sum() >= 10:
+        from src.stack import cross_fit
+        val["stack_2fold"] = summarize(gold_ranks(rerank(vc, cross_fit(vs, ce_v.astype(np.float64), r)[0]), vg), ks=ks)
+    print(f"[{out_id}] val top-{args.depth}: R@10 first stage {val['base']['recall@10']:.4f}, cross-encoder {val['ce']['recall@10']:.4f}, "
+          f"stack {val.get('stack_2fold', {}).get('recall@10', float('nan')):.4f}", flush=True)
+    config = {"source_exp": src_id, "weights": str(ckpt.relative_to(ROOT)), "selected_epoch": find_result(src_id, smoke).get("selected_epoch"),
+              "stored_depth": D0, "depth": args.depth, "max_len": rc["max_len"], "query_budget": rc["query_budget"],
+              "val_candidates": VAL_CANDS, "test_candidates": TEST_CANDS, "score_batch_size": args.score_batch_size}
+    save_result(out_id, config, {"val": val, "check": check}, smoke=smoke, env=env, timing=timing, runtime_sec=round(time.time() - t0, 1))
+    print(f"[{out_id}] done in {time.time() - t0:.0f}s")
+
+
 def main():
     set_seed(42)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("stage", choices=("negatives", "run", "pick"))
+    ap.add_argument("stage", choices=("negatives", "run", "pick", "extend"))
+    ap.add_argument("--out-id", default=None, help="extend: experiment id of the merged candidate lists")
+    ap.add_argument("--depth", type=int, default=100, help="extend: score the candidate lists down to this rank")
+    ap.add_argument("--check-tol", type=float, default=0.1, help="extend: max |logit difference| allowed when re-scoring stored pairs")
     ap.add_argument("--dense-exp", default="B3_ft_msmarco_listwise", help="negatives: bi-encoder experiment for hard negatives")
     ap.add_argument("--ids", default=",".join(PILOT_IDS), help="pick: pilot experiment ids")
     ap.add_argument("--exp-id", default="M2_ce")
@@ -435,7 +527,9 @@ def main():
     ap.add_argument("--device", default=None)
     ap.add_argument("--amp", choices=("auto", "on", "off"), default="auto", help="auto: on for CUDA")
     args = ap.parse_args()
-    {"negatives": stage_negatives, "run": stage_run, "pick": stage_pick}[args.stage](args)
+    if args.stage == "extend" and not args.out_id:
+        ap.error("extend needs --out-id")
+    {"negatives": stage_negatives, "run": stage_run, "pick": stage_pick, "extend": stage_extend}[args.stage](args)
 
 
 if __name__ == "__main__":

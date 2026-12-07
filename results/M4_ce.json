@@ -61,7 +61,7 @@
     "n": 2000
    }
   },
-  "kaggle_public_recall@10": null
+  "kaggle_public_recall@10": 0.7325
  },
  "env": {
   "device": "cuda",
