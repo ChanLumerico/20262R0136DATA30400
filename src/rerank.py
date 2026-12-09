@@ -37,7 +37,7 @@ Usage (the AWS notebook runs these):
   python -m src.rerank run --exp-id M2_ce --init auto
   python -m src.rerank run --exp-id M4_ce --init bert-base-uncased --epochs 3 --epoch-select val --test-depth 50
   python -m src.rerank extend --exp-id M4_ce --out-id M4k100_ce --depth 100
-  python -m src.rerank run --exp-id M5_ce --init bert-large-uncased --epochs 2 --epoch-select val --val-depth 100 --no-test --micro-queries 1
+  python -m src.rerank run --exp-id M5_ce --init google-bert/bert-large-uncased --epochs 2 --epoch-select val --val-depth 100 --no-test --micro-queries 1
   python -m src.rerank extend --exp-id M5_ce --out-id M5k100_ce --depth 100   (only if the gate in src.stack passes)
 Smoke test (tiny random model, no download; a tiny dense experiment provides the "B3" negatives):
   python -m src.dense --model tiny-random --mode train --limit 64 --epochs 1 --batch-size 16 --exp-id smoke_m2_dense

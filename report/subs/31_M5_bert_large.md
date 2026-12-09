@@ -4,7 +4,7 @@
 |---|---|
 | 상태 | 계획 단계 (2026-12-09 작성, AWS 실행 전). 결과는 실행 후에 이 노트에 채운다 |
 | 실행 | AWS SageMaker L4, `notebooks/aws_M5_large.ipynb`. 결합과 T1은 로컬 Mac CPU, `python -m src.stack --ce M4k100_ce,M5k100_ce --tag M5` |
-| 모델 | `bert-large-uncased` (335M parameters, 24 layers). Model card의 학습 데이터는 BookCorpus와 English Wikipedia로, 지금 쓰는 `bert-base-uncased`와 같다. Amazon 데이터는 없다 (2026-12-09 Hugging Face model card metadata로 확인). 내려받기는 2026-12-09에 승인받았고, AWS에서만 받는다 |
+| 모델 | `google-bert/bert-large-uncased` (`bert-large-uncased`의 정식 id, 335M parameters, 24 layers). Model card의 학습 데이터는 BookCorpus와 English Wikipedia로, 지금 쓰는 `bert-base-uncased`와 같다. Amazon 데이터는 없다 (2026-12-09 Hugging Face model card metadata로 확인). 내려받기는 2026-12-09에 승인받았고, AWS에서만 받는다 |
 | 바꾼 것 | Cross-encoder의 크기만 키운다 (base 110M → large 335M). 학습 방식, hard negative, 입력 구성은 M4와 같다. 마지막 stack에는 M4의 logit을 그대로 두고 M5의 logit을 세 번째 feature로 더한다 |
 
 ## 왜 (진단)
@@ -48,5 +48,6 @@
 (Val 결과를 보고, Kaggle 확인 전에 작성)
 
 ## 메모
+- 첫 실행(2026-12-10)은 모델 다운로드 단계에서 멈췄다. AWS의 huggingface_hub(transformers 5.20과 함께 설치된 1.x)에서 짧은 이름 `bert-large-uncased`로 `snapshot_download`를 부르자 HTTP 404가 났다. Mac(huggingface_hub 0.36)에서는 같은 이름이 정식 id로 연결된다. 정식 id `google-bert/bert-large-uncased`로 파일 5개를 하나씩 받도록 바꿨다(다섯 파일 모두 이 id에서 열리는 것을 metadata로 확인). 학습은 시작 전이었으므로 결과에는 영향이 없다.
 - 코드 변경: `src/rerank.py`의 `extend`가 test 점수가 저장되지 않은 실행(`run --no-test`)도 받아 test를 1위부터 채점한다. `src/stack.py`는 cross-encoder 여러 개를 받고(`--ce a,b`), `--gate`로 val만 계산해 `results/<tag>_gate.json`을 쓴다. Cross-encoder가 하나일 때의 계산은 바뀌지 않았다. M4와 M4k100 stack을 다시 돌려 제출 CSV의 md5가 같은 것을 확인했다.
-- 재현: `python -m src.rerank run --exp-id M5_ce --init bert-large-uncased --epochs 2 --epoch-select val --val-depth 100 --no-test --micro-queries 1`, `python -m src.stack --ce M4k100_ce,M5_ce --tag M5 --gate`, (통과 시) `python -m src.rerank extend --exp-id M5_ce --out-id M5k100_ce --depth 100`, 그다음 `python -m src.stack --ce M4k100_ce,M5k100_ce --tag M5`. 모든 진입점에서 `set_seed(42)`를 호출한다.
+- 재현: `python -m src.rerank run --exp-id M5_ce --init google-bert/bert-large-uncased --epochs 2 --epoch-select val --val-depth 100 --no-test --micro-queries 1`, `python -m src.stack --ce M4k100_ce,M5_ce --tag M5 --gate`, (통과 시) `python -m src.rerank extend --exp-id M5_ce --out-id M5k100_ce --depth 100`, 그다음 `python -m src.stack --ce M4k100_ce,M5k100_ce --tag M5`. 모든 진입점에서 `set_seed(42)`를 호출한다.
