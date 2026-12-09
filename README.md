@@ -25,7 +25,7 @@ bash scripts/run.sh          # about 3-5 min on a laptop CPU
 bash scripts/run.sh full     # about 5 h on one NVIDIA L4 GPU
 ```
 
-Both modes write `outputs/<STUDENT_ID>_final.csv`, the final submission (Kaggle public Recall@10 0.77681). Intermediate files go to `outputs/repro/<mode>/`, so the tracked `results/` and `submissions/` are never modified. A finished step is skipped when the script is started again.
+Both modes write `outputs/2022320102_final.csv`, the final submission (Kaggle public Recall@10 0.77681). Intermediate files go to `outputs/repro/<mode>/`, so the tracked `results/` and `submissions/` are never modified. A finished step is skipped when the script is started again.
 
 - **Default mode (`cpu`)** recomputes every CPU stage from the 4 data files:
   - the validation split,
@@ -66,11 +66,12 @@ Checks run along the way (`src/repro.py`): the data checksums, the validation sp
 | `src/analysis_c.py` | Fit of Kaggle vs validation scenarios for the fusion submissions |
 | `src/fusion_c3.py` | Experiment C3: adds the dense review route to the best C2 fusion (runs locally on CPU) |
 | `src/transductive.py` | Experiment T1: transductive re-ranking of test candidates (CSLS hubness correction, capacity-constrained Sinkhorn) and its density-matched BM25 testbed |
-| `src/rerank.py` | Experiments M2/M4/M4k100: cross-encoder re-ranker (hard negatives, listwise training, per-epoch validation with a fixed epoch rule, scoring of val/test candidate lists, pilot rule for the initialization; `extend` scores deeper ranks with saved weights) |
+| `src/rerank.py` | Experiments M2/M4/M4k100/M5: cross-encoder re-ranker (hard negatives, listwise training, per-epoch validation with a fixed epoch rule, scoring of val/test candidate lists, pilot rule for the initialization; `extend` scores deeper ranks, or a skipped test pass, with saved weights) |
 | `notebooks/aws_M2_reranker.ipynb` | One-click AWS run for M2: smoke test, hard negatives, two initialization pilots, full cross-encoder, push |
-| `src/stack.py` | Experiments M3/M4/M4k100: learning-to-rank stack (conditional logit fitted on val) of the first-stage score and a cross-encoder, then T1 on test (runs locally on CPU) |
+| `src/stack.py` | Experiments M3/M4/M4k100/M5: learning-to-rank stack (conditional logit fitted on val) of the first-stage score and one or more cross-encoders, then T1 on test (runs locally on CPU); `--gate` decides on val whether a new cross-encoder is worth its test pass |
 | `notebooks/aws_M4_reranker.ipynb` | One-click AWS run for M4: cross-encoder trained 3 epochs with per-epoch validation, test scoring of the top-50, push |
 | `notebooks/aws_M4k100_extend.ipynb` | One-click AWS run for M4k100: the saved M4 weights score candidate ranks 51-100 (no training), push |
+| `notebooks/aws_M5_large.ipynb` | One-click AWS run for M5: bert-large cross-encoder (2 epochs, val top-100), the val gate, and the test top-100 only if the gate passes, push |
 | `src/analysis_c3.py` | C3 diagnostics: exact duplicate reviews and truncation of review concatenations (aggregates only) |
 | `report/` | Per-submission notes (what, why, theory, expectation, result) and figures |
 | `src/repro.py` | Checks used by `scripts/run.sh` (data checksums, split, fusion weight, candidate lists, final file) |

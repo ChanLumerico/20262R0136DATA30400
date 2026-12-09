@@ -1,4 +1,4 @@
-"""Cross-encoder re-ranker (experiments M2, M4, M4k100).
+"""Cross-encoder re-ranker (experiments M2, M4, M4k100, M5).
 
 The bi-encoder (B3) encodes the 5 reviews and an item separately and compares two vectors. A cross-encoder reads both
 in one sequence, [CLS] reviews [SEP] item [SEP], so every review token can attend to every item token (monoBERT,
@@ -22,9 +22,10 @@ Stages:
              --epoch-select val (M4): after every epoch the val candidates are scored and the epoch with the highest
              val R@10 of the 2-fold LTR stack (first-stage score + cross-encoder, src.stack.cross_fit) is kept; on ties
              the earlier epoch. The rule is fixed in code before the run (EPOCH_RULE).
-  extend     (M4k100) no training: the saved weights of --exp-id score ranks [stored depth, --depth) of the same val and
-             test lists; the logits are appended to the stored ones -> results/cands/<out-id>_{val,test}.npz,
-             results/<out-id>.json. A sample of stored pairs is re-scored first and must match (--check-tol).
+  extend     (M4k100, M5) no training: the saved weights of --exp-id score ranks [stored depth, --depth) of the same val
+             and test lists; the logits are appended to the stored ones -> results/cands/<out-id>_{val,test}.npz,
+             results/<out-id>.json. A split without stored logits (run --no-test) is scored from rank 1. A sample of
+             stored val pairs is re-scored first and must match (--check-tol).
   pick       initialization rule of the full run, fixed before the pilots ran -> results/M2_pilot.json:
              the pilot with the higher cross-encoder val R@10 wins; within PILOT_TIE, bert-base-uncased (the
              monoBERT initialization, and independent of B3's own errors)
@@ -36,6 +37,8 @@ Usage (the AWS notebook runs these):
   python -m src.rerank run --exp-id M2_ce --init auto
   python -m src.rerank run --exp-id M4_ce --init bert-base-uncased --epochs 3 --epoch-select val --test-depth 50
   python -m src.rerank extend --exp-id M4_ce --out-id M4k100_ce --depth 100
+  python -m src.rerank run --exp-id M5_ce --init bert-large-uncased --epochs 2 --epoch-select val --val-depth 100 --no-test --micro-queries 1
+  python -m src.rerank extend --exp-id M5_ce --out-id M5k100_ce --depth 100   (only if the gate in src.stack passes)
 Smoke test (tiny random model, no download; a tiny dense experiment provides the "B3" negatives):
   python -m src.dense --model tiny-random --mode train --limit 64 --epochs 1 --batch-size 16 --exp-id smoke_m2_dense
   python -m src.rerank negatives --dense-exp smoke_m2_dense --limit 64
@@ -405,6 +408,8 @@ def stage_run(args):
         metrics["kaggle_public_recall@10"] = None
     config = {k: v for k, v in vars(args).items() if k not in ("stage", "ids", "dense_exp")}
     config["init"] = init
+    if device.type == "cuda":
+        env["gpu_peak_mem_gib"] = round(torch.cuda.max_memory_allocated() / 2**30, 2)
     save_result(args.exp_id, config, metrics, smoke=smoke, env=env, history=history, timing=timing,
                 runtime_sec=round(time.time() - t0, 1), **extra)
     print(f"[{args.exp_id}] done in {time.time() - t0:.0f}s")
@@ -422,7 +427,9 @@ def stage_extend(args):
     ckpt = CKPT_DIR / src_id / "final"
     if not ckpt.exists():
         raise SystemExit(f"{ckpt} not found: the weights of {src_id} are needed (they are written by `run` and are not in git)")
-    old = {s: np.load(out_dir / "cands" / f"{src_id}_{s}.npz") for s in ("val", "test")}
+    old = {s: np.load(p) for s in ("val", "test") if (p := out_dir / "cands" / f"{src_id}_{s}.npz").exists()}
+    if "val" not in old:
+        raise SystemExit(f"{src_id}_val.npz not found: the stored val logits are needed for the weight check")
     catalog, train, test, _ = load_all()
     index = {c["item_id"]: k for k, c in enumerate(catalog)}
     by_id = {q["query_id"]: q for q in train}
@@ -446,20 +453,25 @@ def stage_extend(args):
             raise SystemExit(f"{name} has only {d['item_idx'].shape[1]} candidates per query")
         return d["item_idx"][rows, :args.depth].astype(np.int64), d["scores"][rows, :args.depth].astype(np.float64)
 
-    vq, tq = old["val"]["query_ids"].tolist(), old["test"]["query_ids"].tolist()
+    vq = old["val"]["query_ids"].tolist()
+    if "test" in old:
+        tq = old["test"]["query_ids"].tolist()
+    else:  # run --no-test: the test list of every query, scored from rank 1
+        tq = [q["query_id"] for q in (test[:args.limit] if smoke else test)]
     (vc, vs), (tc, _) = lists(VAL_CANDS, vq), lists(TEST_CANDS, tq)
-    D0 = old["val"]["item_idx"].shape[1]
-    assert old["test"]["item_idx"].shape[1] == D0 < args.depth, f"stored depth {D0}, requested {args.depth}"
-    assert (old["val"]["item_idx"] == vc[:, :D0]).all() and (old["test"]["item_idx"] == tc[:, :D0]).all(), \
-        "stored candidates differ from the head of the candidate lists"
+    D0 = {s: old[s]["item_idx"].shape[1] if s in old else 0 for s in ("val", "test")}
+    assert max(D0.values()) <= args.depth and min(D0.values()) < args.depth, f"stored depths {D0}, requested {args.depth}"
+    assert D0["val"] > 0 and (old["val"]["item_idx"] == vc[:, :D0["val"]]).all(), "stored val candidates differ from the val lists"
+    assert "test" not in old or (old["test"]["item_idx"] == tc[:, :D0["test"]]).all(), "stored test candidates differ from the test lists"
     vg = np.array([index[by_id[q]["item_id"]] for q in vq])
     P.add_queries([by_id[q] for q in vq] + [test_by_id[q] for q in tq])
     P.add_items(catalog, np.concatenate((vc.ravel(), tc.ravel())))
-    print(f"[{out_id}] weights {ckpt.relative_to(ROOT)}, ranks {D0 + 1}-{args.depth}: val {len(vq):,} x {args.depth - D0}, "
-          f"test {len(tq):,} x {args.depth - D0} ({time.time() - t0:.0f}s)", flush=True)
+    todo = {k: f"ranks {D0[k] + 1}-{args.depth}" if D0[k] < args.depth else f"stored top-{args.depth} kept" for k in D0}
+    print(f"[{out_id}] weights {ckpt.relative_to(ROOT)}: val {len(vq):,} queries, {todo['val']}; "
+          f"test {len(tq):,} queries, {todo['test']} ({time.time() - t0:.0f}s)", flush=True)
 
     # 1. the reloaded weights must reproduce the stored logits
-    nq, nr = min(200, len(vq)), min(5, D0)
+    nq, nr = min(200, len(vq)), min(5, D0["val"])
     chk, _ = score(model, P, [(q, int(i)) for q, row in zip(vq[:nq], vc[:nq, :nr]) for i in row], args, device, amp, "check")
     ref = old["val"]["ce"][:nq, :nr].ravel()
     diff = np.abs(chk - ref)
@@ -469,17 +481,22 @@ def stage_extend(args):
     if check["max_abs_diff"] > args.check_tol:
         raise SystemExit(f"the weights in {ckpt} do not reproduce the stored {src_id} logits: {check}")
 
-    # 2. val and test, ranks D0+1..depth
+    # 2. val and test, ranks D0+1..depth (a split already stored at full depth is kept as it is)
     timing = {}
-    sv, timing["val"] = score(model, P, [(q, int(i)) for q, row in zip(vq, vc[:, D0:]) for i in row], args, device, amp, "val")
-    ce_v = np.concatenate((old["val"]["ce"], sv.reshape(len(vq), -1)), 1).astype(np.float32)
-    st, timing["test"] = score(model, P, [(q, int(i)) for q, row in zip(tq, tc[:, D0:]) for i in row], args, device, amp, "test")
-    ce_t = np.concatenate((old["test"]["ce"], st.reshape(len(tq), -1)), 1).astype(np.float32)
+
+    def extend_split(split, qids, cands):
+        d0 = D0[split]
+        stored = old[split]["ce"] if split in old else np.zeros((len(qids), 0), np.float32)
+        if d0 == args.depth:
+            return stored.astype(np.float32)
+        s, timing[split] = score(model, P, [(q, int(i)) for q, row in zip(qids, cands[:, d0:]) for i in row], args, device, amp, split)
+        return np.concatenate((stored, s.reshape(len(qids), -1)), 1).astype(np.float32)
+    ce_v, ce_t = extend_split("val", vq, vc), extend_split("test", tq, tc)
     (out_dir / "cands").mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out_dir / "cands" / f"{out_id}_val.npz", query_ids=np.array(vq), item_idx=vc.astype(np.int32), ce=ce_v)
     np.savez_compressed(out_dir / "cands" / f"{out_id}_test.npz", query_ids=np.array(tq), item_idx=tc.astype(np.int32), ce=ce_t)
 
-    ks = sorted({1, 10, D0, args.depth})
+    ks = sorted({1, 10, D0["val"], args.depth} - {0})
     r = gold_ranks(vc, vg)
     val = {"candidates": f"{VAL_CANDS} top-{args.depth}", "n_queries": len(vq), "base": summarize(r, ks=ks),
            "ce": summarize(gold_ranks(rerank(vc, ce_v), vg), ks=ks)}
@@ -489,8 +506,10 @@ def stage_extend(args):
     print(f"[{out_id}] val top-{args.depth}: R@10 first stage {val['base']['recall@10']:.4f}, cross-encoder {val['ce']['recall@10']:.4f}, "
           f"stack {val.get('stack_2fold', {}).get('recall@10', float('nan')):.4f}", flush=True)
     config = {"source_exp": src_id, "weights": str(ckpt.relative_to(ROOT)), "selected_epoch": find_result(src_id, smoke).get("selected_epoch"),
-              "stored_depth": D0, "depth": args.depth, "max_len": rc["max_len"], "query_budget": rc["query_budget"],
+              "stored_depth": D0["val"] if D0["val"] == D0["test"] else D0, "depth": args.depth, "max_len": rc["max_len"], "query_budget": rc["query_budget"],
               "val_candidates": VAL_CANDS, "test_candidates": TEST_CANDS, "score_batch_size": args.score_batch_size}
+    if device.type == "cuda":
+        env["gpu_peak_mem_gib"] = round(torch.cuda.max_memory_allocated() / 2**30, 2)
     save_result(out_id, config, {"val": val, "check": check}, smoke=smoke, env=env, timing=timing, runtime_sec=round(time.time() - t0, 1))
     print(f"[{out_id}] done in {time.time() - t0:.0f}s")
 

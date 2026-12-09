@@ -1,11 +1,11 @@
-"""Experiments M3/M4/M4k100: learning-to-rank stack of the first-stage score and a cross-encoder, then T1 on test.
+"""Experiments M3/M4/M4k100/M5: learning-to-rank stack of the first-stage score and cross-encoders, then T1 on test.
 
 Stage 1 (LTR): a conditional logit (listwise softmax with a linear scorer; the ListNet top-1 loss) over each query's
 candidate list, with two features: the fused first-stage score s (z-scored per query over the whole catalog, so it has
 the same scale on val and test) and the raw cross-encoder logit c. P(d | q) = softmax_d(w_s s + w_c c); (w_s, w_c)
 are the maximum-likelihood estimate of the gold on the 2,000 val queries (C1 top-50, scored by the cross-encoder).
 The weights also fix the score scale. The val estimate is reported with 2-fold cross-fitting (fit on one half,
-evaluate on the other).
+evaluate on the other). With several cross-encoders (--ce a,b) each logit gets its own weight: w_s s + w_a c_a + w_b c_b.
 Stage 2 (T1): CSLS followed by capacity-constrained Sinkhorn (src.transductive) on the stacked score, with the pool =
 all test queries and K = the test list depth; beta is fitted on the val stacked score cut to the same depth.
 
@@ -16,6 +16,8 @@ is kept and only the cross-encoder weight relative to the first-stage score is l
 Usage: python -m src.stack                                (M3: cross-encoder M2_ce, top-30)
        python -m src.stack --ce M4_ce --tag M4            (M4: cross-encoder trained 3 epochs, top-50)
        python -m src.stack --ce M4k100_ce --tag M4k100    (M4 weights, lists scored down to rank 100)
+       python -m src.stack --ce M4k100_ce,M5_ce --tag M5 --gate      (M5 gate on val, before the test pass; GATE_RULE)
+       python -m src.stack --ce M4k100_ce,M5k100_ce --tag M5         (M5: bert-large cross-encoder added to the M4k100 stack)
 """
 import argparse
 import json
@@ -33,29 +35,46 @@ TEST_FIRST = "C2_test_B3_a0.2_w0.3_t4"                 # test first-stage fused 
 T1_REF = "T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn"    # best submission before the cross-encoder, for the diagnostics
 M3_REF = "M3_test_C2_ce_ltr_csls_sinkhorn"             # best submission with the 1-epoch cross-encoder, for the diagnostics
 M4_REF = "M4_test_C2_ce_ltr_csls_sinkhorn"             # best submission with the 3-epoch cross-encoder (top-50), for the diagnostics
+M4K100_REF = "M4k100_test_C2_ce_ltr_csls_sinkhorn"     # best submission with the M4 weights on the top-100, for the diagnostics
+GATE_MIN = 0.005                                       # 10 of the 2,000 val queries
+GATE_RULE = (f"the last cross-encoder of --ce is scored on test only if adding it to the stack raises the 2-fold val R@10 "
+             f"(same folds) by at least {GATE_MIN}; fixed before the M5 run")
 
 
-def nll(w, S, C, r):
-    Z = w[0] * S + w[1] * C
+def combine(w, S, Cs):
+    """w_s S + w_1 C_1 + w_2 C_2 + ... (Cs: a list of cross-encoder logit matrices; one matrix gives w_s S + w_c C)."""
+    Z = w[0] * S
+    for j, C in enumerate(Cs):
+        Z = Z + w[j + 1] * C
+    return Z
+
+
+def as_list(C):
+    return C if isinstance(C, list) else [C]
+
+
+def nll(w, S, Cs, r):
+    Z = combine(w, S, Cs)
     Z = Z - Z.max(1, keepdims=True)
     return -np.mean(Z[np.arange(len(r)), r] - np.log(np.exp(Z).sum(1)))
 
 
 def fit_ltr(S, C, r) -> np.ndarray:
-    """MLE of (w_s, w_c) over the queries whose gold is in the list."""
-    m = r >= 0
-    return minimize(nll, x0=[1.0, 0.5], args=(S[m], C[m], r[m]), method="L-BFGS-B").x
+    """MLE of (w_s, w_c...) over the queries whose gold is in the list. C: one logit matrix or a list of them."""
+    Cs, m = as_list(C), r >= 0
+    return minimize(nll, x0=[1.0] + [0.5] * len(Cs), args=(S[m], [c[m] for c in Cs], r[m]), method="L-BFGS-B").x
 
 
 def cross_fit(S, C, r, seed: int = 42):
     """2-fold cross-fitted stacked scores (each half scored by weights fitted on the other half) and the fold weights."""
+    Cs = as_list(C)
     perm = np.random.default_rng(seed).permutation(len(r))
     half = np.zeros(len(r), bool)
     half[perm[: len(r) // 2]] = True
     cross, fold_w = np.zeros_like(S), []
     for tr in (half, ~half):
-        wf = fit_ltr(S[tr], C[tr], r[tr])
-        cross[~tr] = wf[0] * S[~tr] + wf[1] * C[~tr]
+        wf = fit_ltr(S[tr], [c[tr] for c in Cs], r[tr])
+        cross[~tr] = combine(wf, S[~tr], [c[~tr] for c in Cs])
         fold_w.append([round(float(x), 4) for x in wf])
     return cross, fold_w
 
@@ -65,41 +84,69 @@ def cut(idx, score, k):
     return np.take_along_axis(idx, o, 1), np.take_along_axis(score, o, 1)
 
 
-def validate(ce: str):
+def validate(ces: list):
     vi, vs, vg = val_cands(VAL_FIRST)
-    d = np.load(RESULTS_DIR / "cands" / f"{ce}_val.npz")
-    C = d["ce"].astype(np.float64)
-    L = C.shape[1]
+    ds = [np.load(RESULTS_DIR / "cands" / f"{ce}_val.npz") for ce in ces]
+    Cs = [d["ce"].astype(np.float64) for d in ds]
+    L = Cs[0].shape[1]
     I, S = vi[:, :L], vs[:, :L]
-    assert (d["item_idx"] == I).all(), "cross-encoder val list differs from the first-stage top-L"
+    for ce, d in zip(ces, ds):
+        assert d["item_idx"].shape == I.shape and (d["item_idx"] == I).all(), f"{ce} val list differs from the first-stage top-{L}"
     r = gold_ranks(I, vg)
-    w = fit_ltr(S, C, r)
-    cross, fold_w = cross_fit(S, C, r)
+    w = fit_ltr(S, Cs, r)
+    cross, fold_w = cross_fit(S, Cs, r)
     ks = (1, 10, 30)
-    val = {"candidates": f"{VAL_FIRST} top-{L}", "n_queries": int(len(vg)),
-           "first_stage": summarize(gold_ranks(rerank(I, S), vg), ks), "cross_encoder": summarize(gold_ranks(rerank(I, C), vg), ks),
+    ce_names = ["cross_encoder"] if len(ces) == 1 else [f"cross_encoder:{ce}" for ce in ces]
+    val = {"candidates": f"{VAL_FIRST} top-{L}", "n_queries": int(len(vg)), "first_stage": summarize(gold_ranks(rerank(I, S), vg), ks),
+           **{n: summarize(gold_ranks(rerank(I, C), vg), ks) for n, C in zip(ce_names, Cs)},
            "ltr_2fold": summarize(gold_ranks(rerank(I, cross), vg), ks)}
     # where the gains come from: share of each first-stage gold-rank bucket that ends in the top-10
-    after = {name: gold_ranks(rerank(I, sc), vg) for name, sc in (("first_stage", S), ("cross_encoder", C), ("ltr_2fold", cross))}
+    after = {name: gold_ranks(rerank(I, sc), vg) for name, sc in [("first_stage", S)] + list(zip(ce_names, Cs)) + [("ltr_2fold", cross)]}
     val["top10_by_first_stage_rank"] = {
         f"{lo + 1}-{hi}": {"n": int(((r >= lo) & (r < hi)).sum()),
                            **{name: round(float(np.mean((a[(r >= lo) & (r < hi)] >= 0) & (a[(r >= lo) & (r < hi)] < 10))), 4)
                               for name, a in after.items()}}
         for lo, hi in ((0, 1), (1, 10), (10, 20), (20, min(L, 50))) + (((50, L),) if L > 50 else ())}
-    stacked = w[0] * S + w[1] * C
+    stacked = combine(w, S, Cs)
     return w, fold_w, val, I, stacked, vg
+
+
+def gate(ces: list, tag: str, t0: float):
+    """Val only: is the last cross-encoder worth the test pass? Writes results/<tag>_gate.json (GATE_RULE)."""
+    runs = {"with": ces, "without": ces[:-1], "alone": ces[-1:]}
+    vals, ws = {}, {}
+    for k, c in runs.items():
+        w, fold_w, vals[k], *_ = validate(c)
+        ws[k] = {"w": [round(float(x), 4) for x in w], "w_folds": fold_w}
+    r10 = {k: v["ltr_2fold"]["recall@10"] for k, v in vals.items()}
+    gain = round(r10["with"] - r10["without"], 4)
+    rec = {"rule": GATE_RULE, "gate_min": GATE_MIN, "gain": gain, "pass": bool(gain >= GATE_MIN - 1e-9),
+           "val_ltr_2fold_recall@10": r10}
+    config = {"cross_encoders": {k: c for k, c in runs.items()}, "weights": ws, "val_first_stage": VAL_FIRST}
+    save_result(f"{tag}_gate", config, {"gate": rec, "val": vals}, runtime_sec=round(time.time() - t0, 1))
+    print(f"[{tag}_gate] 2-fold val R@10 with {ces}: {r10['with']}, without {ces[-1]}: {r10['without']}, "
+          f"{ces[-1]} alone: {r10['alone']} -> gain {gain}, pass={rec['pass']} (needs {GATE_MIN})")
 
 
 def main():
     set_seed(42)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ce", default="M2_ce", help="cross-encoder experiment: results/cands/<ce>_{val,test}.npz")
+    ap.add_argument("--ce", default="M2_ce", help="cross-encoder experiment(s), comma-separated: results/cands/<ce>_{val,test}.npz")
     ap.add_argument("--tag", default="M3", help="submission prefix: <tag>_test_C2_ce_{ltr,ltr_csls_sinkhorn}")
+    ap.add_argument("--gate", action="store_true", help="val only: write results/<tag>_gate.json (GATE_RULE) and stop")
     args = ap.parse_args()
     t0 = time.time()
-    w, fold_w, val, vI, vstack, vg = validate(args.ce)
-    dce = np.load(RESULTS_DIR / "cands" / f"{args.ce}_test.npz")
-    qids, idx, C = dce["query_ids"].tolist(), dce["item_idx"].astype(np.int64), dce["ce"].astype(np.float64)
+    ces = args.ce.split(",")
+    if args.gate:
+        if len(ces) < 2:
+            ap.error("--gate needs at least two cross-encoders (the last one is the candidate)")
+        return gate(ces, args.tag, t0)
+    w, fold_w, val, vI, vstack, vg = validate(ces)
+    dces = [np.load(RESULTS_DIR / "cands" / f"{ce}_test.npz") for ce in ces]
+    qids, idx = dces[0]["query_ids"].tolist(), dces[0]["item_idx"].astype(np.int64)
+    for ce, d in zip(ces, dces):
+        assert d["query_ids"].tolist() == qids and (d["item_idx"] == idx).all(), f"{ce} test lists differ from {ces[0]}"
+    Cs = [d["ce"].astype(np.float64) for d in dces]
     K = idx.shape[1]
     vI_k, vS_k = cut(vI, vstack, K)
     beta, beta_csls = fit_beta(vS_k, vI_k, vg), fit_beta(csls(vI_k, vS_k), vI_k, vg)
@@ -117,7 +164,7 @@ def main():
     pos = np.stack([np.searchsorted(a, b) for a, b in zip(fi_sorted, idx)])
     assert (np.take_along_axis(fi_sorted, pos, 1) == idx).all(), "a test candidate is missing from the first-stage top-100"
     S = np.take_along_axis(fs_sorted, pos, 1)
-    stacked = w[0] * S + w[1] * C
+    stacked = combine(w, S, Cs)
     scores = {"ltr": stacked, "ltr_csls_sinkhorn": method_scores(idx, stacked, beta, beta_csls)["csls_sinkhorn"]}
 
     catalog, _, test_q, _ = load_all()
@@ -134,11 +181,13 @@ def main():
         return out
 
     names = {m: f"{args.tag}_test_C2_ce_{m}" for m in scores}
-    refs = {"T1": T1_REF, "CE": args.ce, "M3": M3_REF, "M4": M4_REF}
+    refs = {"T1": T1_REF, "CE": ces[-1], "M3": M3_REF, "M4": M4_REF, "M4k100": M4K100_REF}
     refs = {k: top10_of(v) for k, v in refs.items() if (SUBMISSION_DIR / f"{v}.csv").exists() and v not in names.values()}
-    config = {"val_first_stage": VAL_FIRST, "val_cross_encoder": f"{args.ce}_val", "test_first_stage": TEST_FIRST,
-              "test_cross_encoder": f"{args.ce}_test", "test_candidates": f"{T1_REF} top-{K}",
-              "w_first_stage": round(float(w[0]), 4), "w_cross_encoder": round(float(w[1]), 4),
+    one = len(ces) == 1
+    config = {"val_first_stage": VAL_FIRST, "val_cross_encoder": f"{ces[0]}_val" if one else [f"{c}_val" for c in ces],
+              "test_first_stage": TEST_FIRST, "test_cross_encoder": f"{ces[0]}_test" if one else [f"{c}_test" for c in ces],
+              "test_candidates": f"{T1_REF} top-{K}", "w_first_stage": round(float(w[0]), 4),
+              "w_cross_encoder": round(float(w[1]), 4) if one else [round(float(x), 4) for x in w[1:]],
               "w_folds": fold_w, "fit": "conditional logit (listwise softmax, linear), MLE of the gold on val",
               "beta": round(beta, 4), "beta_csls": round(beta_csls, 4), "K": int(K), "pool": "all test queries"}
     for m, sc in scores.items():

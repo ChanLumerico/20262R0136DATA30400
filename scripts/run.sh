@@ -21,7 +21,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 PYTHON="${PYTHON:-python3}"
-STUDENT_ID="${STUDENT_ID:-studentID}"
+STUDENT_ID="${STUDENT_ID:-2022320102}"
 MODE="${1:-cpu}"
 case "$MODE" in cpu|full) ;; *) echo "usage: bash scripts/run.sh [cpu|full]" >&2; exit 2 ;; esac
 
