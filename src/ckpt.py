@@ -10,6 +10,7 @@ max lengths) from results/<exp_id>.json, so the archive alone is enough to encod
 """
 import argparse
 import json
+import os
 import shutil
 import tarfile
 from pathlib import Path
@@ -18,7 +19,7 @@ import torch
 
 from src.common import RESULTS_DIR, ROOT, SMOKE_DIR, set_seed
 
-CKPT_DIR = ROOT / "checkpoints"
+CKPT_DIR = Path(os.environ.get("CKPT_DIR", ROOT / "checkpoints"))  # redirected by scripts/run.sh
 EXPORT_DIR = CKPT_DIR / "export"
 
 

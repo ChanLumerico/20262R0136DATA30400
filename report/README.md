@@ -36,11 +36,11 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 23 | `M2_ce.csv` | Cross-encoder(`bert-base-uncased`, listwise LCE, hard negative 7개)로 #21의 top-30만 다시 정렬 (단독 ablation). 기대 약 0.686 | 0.6585 | **0.71074** | [23](subs/23_M2_cross_encoder.md) |
 | 24 | `M3_test_C2_ce_ltr_csls_sinkhorn.csv` | #13의 1단계 점수 + cross-encoder를 val에서 학습한 conditional logit으로 결합, 그 위에 T1 (main). 기대 약 0.754 | 0.6885 / 0.696♯ | **0.75375** | [24](subs/24_M3_ltr_stack.md) |
 | 25 | `M3_test_C2_ce_ltr.csv` | #24에서 T1을 뺀 stack만 (cross-encoder 위 T1의 기여를 보는 ablation). 기대 약 0.725 | 0.6885♯ | **0.74740** | [24](subs/24_M3_ltr_stack.md) |
-| 26 | `M4_test_C2_ce_ltr_csls_sinkhorn.csv` | #24와 같은 pipeline에서 cross-encoder를 3 epoch 학습(epoch는 실행 전에 고정한 규칙으로 선택)하고 test 후보를 top-50으로 늘림 (main). 기대 약 0.773 | 0.704 / 0.707♯ | **0.77389** (best) | [26](subs/26_M4_three_epochs.md) |
+| 26 | `M4_test_C2_ce_ltr_csls_sinkhorn.csv` | #24와 같은 pipeline에서 cross-encoder를 3 epoch 학습(epoch는 실행 전에 고정한 규칙으로 선택)하고 test 후보를 top-50으로 늘림 (main). 기대 약 0.773 | 0.704 / 0.707♯ | **0.77389** | [26](subs/26_M4_three_epochs.md) |
 | 27 | `M4_test_C2_ce_ltr.csv` | #26에서 T1을 뺀 stack만 (ablation). 기대 약 0.770 | 0.704♯ | **0.76634** | [26](subs/26_M4_three_epochs.md) |
 | 28 | `M4_ce.csv` | M4 cross-encoder 점수만으로 #21의 top-50을 정렬 (ablation, #23과 비교). 기대 약 0.728 | 0.681 | **0.73250** | [26](subs/26_M4_three_epochs.md) |
-| 29 | `M4k100_test_C2_ce_ltr_csls_sinkhorn.csv` | #26과 같은 M4 weights로 후보 51–100위를 더 채점해 stack과 T1이 후보 100개를 봄 (main, 학습 없음). 기대 약 0.777 | 0.706 / 0.7145♯ | pending | [29](subs/29_M4k100_depth100.md) |
-| 30 | `M4k100_test_C2_ce_ltr.csv` | #29에서 T1을 뺀 stack만 (ablation). 기대 약 0.768 | 0.706♯ | pending | [29](subs/29_M4k100_depth100.md) |
+| 29 | `M4k100_test_C2_ce_ltr_csls_sinkhorn.csv` | #26과 같은 M4 weights로 후보 51–100위를 더 채점해 stack과 T1이 후보 100개를 봄 (main, 학습 없음). 기대 약 0.777 | 0.706 / 0.7145♯ | **0.77681** (best) | [29](subs/29_M4k100_depth100.md) |
+| 30 | `M4k100_test_C2_ce_ltr.csv` | #29에서 T1을 뺀 stack만 (ablation). 기대 약 0.768 | 0.706♯ | **0.76674** | [29](subs/29_M4k100_depth100.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
@@ -99,3 +99,7 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
     - 세 제출(stack + T1, stack, 단독) 모두 제출 전 기대 범위 안에 들어왔다.
     - Cross-encoder 단독의 이득은 test에서 val의 1.25배로 옮겨 갔다. 하지만 stack의 이득은 0.82배로 줄었다. Test의 1단계에 있는 route와 겹친 것으로 보인다(추정).
     - Val pool에서는 T1의 몫이 사라졌지만(+0.002), test에서는 +0.0076이 남았다. Val에서는 hub 보정(CSLS)의 몫만 보이고, test 규모의 capacity 제약의 몫은 보이지 않는다. T1의 효과는 test의 충돌률(top-1 공유율)로 판단해야 한다.
+17. **같은 cross-encoder로 후보 51–100위까지 채점해 0.774 → 0.777 (+0.003, best). 학습 없이 GPU 1시간.**
+    - Val 상한은 0.843 → 0.898로 올랐지만, stack의 R@10은 +0.002에 그쳤다. 51–100위 정답은 19%만 top-10으로 올라온다.
+    - Test에서도 stack만으로는 +0.0004였다. 이득은 T1에서 나왔다(T1의 몫 +0.0076 → +0.0101). 후보 목록이 길수록 T1이 더 많이 고친다.
+    - 최종 제출은 #29다. `bash scripts/run.sh`가 이 파일을 byte 단위로 같게 다시 만든다.

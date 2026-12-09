@@ -20,7 +20,28 @@ data/project_release/
 
 ## Reproduce
 
-To be filled in: `bash scripts/run.sh` will run the full pipeline and write `outputs/studentID_final.csv`.
+```bash
+bash scripts/run.sh          # about 3-5 min on a laptop CPU
+bash scripts/run.sh full     # about 5 h on one NVIDIA L4 GPU
+```
+
+Both modes write `outputs/<STUDENT_ID>_final.csv`, the final submission (Kaggle public Recall@10 0.77681). Intermediate files go to `outputs/repro/<mode>/`, so the tracked `results/` and `submissions/` are never modified. A finished step is skipped when the script is started again.
+
+- **Default mode (`cpu`)** recomputes every CPU stage from the 4 data files:
+  - the validation split,
+  - BM25 and the train-review route,
+  - z-score fusion,
+  - T1 re-ranking (CSLS, then capacity Sinkhorn),
+  - the learning-to-rank stack fitted on the validation queries, and T1 again.
+
+  It takes the outputs of the two GPU-trained models from git: the dense bi-encoder's top-100 lists (`results/cands/B3_ft_msmarco_listwise_*.npz`) and the cross-encoder logits (`results/cands/M4k100_ce_*.npz`). The output is byte-identical to `submissions/M4k100_test_C2_ce_ltr_csls_sinkhorn.csv`.
+- **`full` mode** also retrains both models from public checkpoints, which are downloaded from the Hugging Face Hub:
+  - the dense bi-encoder from `sentence-transformers/msmarco-bert-base-dot-v5`,
+  - the cross-encoder from `bert-base-uncased`.
+
+  It runs on CUDA, MPS or CPU, but needs a GPU in practice. GPU training is not bit-reproducible, so the final step reports the overlap with the submitted file.
+
+Checks run along the way (`src/repro.py`): the data checksums, the validation split, the chosen fusion weight, and that the regenerated candidate lists match the cross-encoder scores. Environment variables: `STUDENT_ID`, `PYTHON` (default `python3`), `DATA_DIR`.
 
 ## Repository layout
 
@@ -52,7 +73,8 @@ To be filled in: `bash scripts/run.sh` will run the full pipeline and write `out
 | `notebooks/aws_M4k100_extend.ipynb` | One-click AWS run for M4k100: the saved M4 weights score candidate ranks 51-100 (no training), push |
 | `src/analysis_c3.py` | C3 diagnostics: exact duplicate reviews and truncation of review concatenations (aggregates only) |
 | `report/` | Per-submission notes (what, why, theory, expectation, result) and figures |
-| `scripts/` | Entry-point shell scripts (`exp_a.sh`) |
+| `src/repro.py` | Checks used by `scripts/run.sh` (data checksums, split, fusion weight, candidate lists, final file) |
+| `scripts/` | Entry-point shell scripts: `run.sh` (reproduction of the final submission), `exp_a.sh` |
 | `notebooks/aws.ipynb` | Runner for the SageMaker notebook: sync, run, push results |
 | `results/` | Metrics, configs, and logs of every run (tracked) |
 | `submissions/` | Kaggle submission CSVs (tracked) |

@@ -13,10 +13,11 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = Path(os.environ.get("DATA_DIR", ROOT / "data" / "project_release"))
-CACHE_DIR = ROOT / "cache"
+# RESULTS_DIR, SUBMISSION_DIR and CACHE_DIR can be redirected (scripts/run.sh writes a reproduction under outputs/repro)
+CACHE_DIR = Path(os.environ.get("CACHE_DIR", ROOT / "cache"))
 OUTPUT_DIR = ROOT / "outputs"
-RESULTS_DIR = ROOT / "results"
-SUBMISSION_DIR = ROOT / "submissions"
+RESULTS_DIR = Path(os.environ.get("RESULTS_DIR", ROOT / "results"))
+SUBMISSION_DIR = Path(os.environ.get("SUBMISSION_DIR", ROOT / "submissions"))
 SMOKE_DIR = OUTPUT_DIR / "smoke"  # results of --limit runs (gitignored)
 SPLIT_PATH = RESULTS_DIR / "split_val.json"
 DATA_FILES = ("catalog.json", "train_gold.json", "test_queries.json", "category_taxonomy.txt")
