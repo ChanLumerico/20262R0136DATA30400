@@ -1,0 +1,10 @@
+{
+ "python": "3.10.20",
+ "torch": "2.10.0+cu128",
+ "cuda": "12.8",
+ "gpu": "NVIDIA L4",
+ "gpu_mem_gib": 22.0,
+ "data_md5_ok": true,
+ "time_utc": "2026-12-09T20:33:14Z",
+ "transformers": "5.20.2"
+}
