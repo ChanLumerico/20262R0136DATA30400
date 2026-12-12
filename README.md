@@ -73,6 +73,7 @@ Checks run along the way (`src/repro.py`): the data checksums, the validation sp
 | `notebooks/aws_M4_reranker.ipynb` | One-click AWS run for M4: cross-encoder trained 3 epochs with per-epoch validation, test scoring of the top-50, push |
 | `notebooks/aws_M4k100_extend.ipynb` | One-click AWS run for M4k100: the saved M4 weights score candidate ranks 51-100 (no training), push |
 | `notebooks/aws_M5_large.ipynb` | One-click AWS run for M5: bert-large cross-encoder (2 epochs, val top-100), the val gate, and the test top-100 only if the gate passes, push |
+| `notebooks/aws_M6_itemview.ipynb` | One-click AWS run for M6: bert-large cross-encoder with a 224-token review budget so that more of the item text fits, the val gate against the M4 + M5 stack, and the test top-100 only if the gate passes, push |
 | `src/analysis_c3.py` | C3 diagnostics: exact duplicate reviews and truncation of review concatenations (aggregates only) |
 | `report/` | Per-submission notes (what, why, theory, expectation, result) and figures |
 | `src/repro.py` | Checks used by `scripts/run.sh` (data checksums, split, fusion weight, candidate lists, final file) |

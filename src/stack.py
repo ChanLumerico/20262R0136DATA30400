@@ -18,6 +18,8 @@ Usage: python -m src.stack                                (M3: cross-encoder M2_
        python -m src.stack --ce M4k100_ce --tag M4k100    (M4 weights, lists scored down to rank 100)
        python -m src.stack --ce M4k100_ce,M5_ce --tag M5 --gate      (M5 gate on val, before the test pass; GATE_RULE)
        python -m src.stack --ce M4k100_ce,M5k100_ce --tag M5         (M5: bert-large cross-encoder added to the M4k100 stack)
+       python -m src.stack --ce M4k100_ce,M5k100_ce,M6_ce --tag M6 --gate   (M6 gate)
+       python -m src.stack --ce M4k100_ce,M5k100_ce,M6k100_ce --tag M6      (M6: bert-large with more item text, added to the M5 stack)
 """
 import argparse
 import json
