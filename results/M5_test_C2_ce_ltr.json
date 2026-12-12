@@ -131,7 +131,7 @@
     "n": 2000
    }
   },
-  "kaggle_public_recall@10": null
+  "kaggle_public_recall@10": 0.77691
  },
  "submission": "submissions/M5_test_C2_ce_ltr.csv",
  "diagnostics": {

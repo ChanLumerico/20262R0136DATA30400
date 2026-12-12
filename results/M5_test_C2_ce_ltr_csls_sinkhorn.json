@@ -131,7 +131,7 @@
     "n": 2000
    }
   },
-  "kaggle_public_recall@10": null
+  "kaggle_public_recall@10": 0.78648
  },
  "submission": "submissions/M5_test_C2_ce_ltr_csls_sinkhorn.csv",
  "diagnostics": {

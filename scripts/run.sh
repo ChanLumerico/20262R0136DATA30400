@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Reproduce the final submission (Kaggle public Recall@10 0.77681) -> outputs/${STUDENT_ID}_final.csv
+# Reproduce the final submission (Kaggle public Recall@10 0.78648) -> outputs/${STUDENT_ID}_final.csv
 #
 #   bash scripts/run.sh          (mode "cpu", default; about 5 min on a laptop CPU)
 #       Recomputes every CPU stage from the 4 data files: validation split, BM25 and the train-review route,
 #       z-score fusion, T1 (CSLS -> capacity Sinkhorn), the learning-to-rank stack fitted on val, and T1 again.
-#       The outputs of the two GPU-trained models are taken from git: the dense bi-encoder's top-100
-#       (results/cands/B3_ft_msmarco_listwise_*.npz) and the cross-encoder logits (results/cands/M4k100_ce_*.npz).
-#       The result is byte-identical to submissions/M4k100_test_C2_ce_ltr_csls_sinkhorn.csv.
-#   bash scripts/run.sh full     (about 5 h on one NVIDIA L4; runs on CUDA, MPS or CPU, but needs a GPU in practice)
-#       Also retrains both models from their public checkpoints (downloaded from the Hugging Face Hub):
+#       The outputs of the three GPU-trained models are taken from git: the dense bi-encoder's top-100
+#       (results/cands/B3_ft_msmarco_listwise_*.npz) and the logits of the two cross-encoders
+#       (results/cands/M4k100_ce_*.npz, results/cands/M5k100_ce_*.npz).
+#       The result is byte-identical to submissions/M5_test_C2_ce_ltr_csls_sinkhorn.csv.
+#   bash scripts/run.sh full     (about 16 h on one NVIDIA L4; runs on CUDA, MPS or CPU, but needs a GPU in practice)
+#       Also retrains the three models from their public checkpoints (downloaded from the Hugging Face Hub):
 #       sentence-transformers/msmarco-bert-base-dot-v5 -> dense bi-encoder B3 (3 epochs, ~35 min),
-#       bert-base-uncased -> cross-encoder M4 (3 epochs with per-epoch validation, ~95 min), then scores the test
-#       candidates (~2 h). GPU training is not bit-reproducible, so the file is close to, not identical with, the
+#       bert-base-uncased -> cross-encoder M4 (3 epochs with per-epoch validation, then test top-100, ~4.5 h),
+#       google-bert/bert-large-uncased -> cross-encoder M5 (2 epochs with per-epoch validation, ~4.5 h, then test
+#       top-100, ~6 h). GPU training is not bit-reproducible, so the file is close to, not identical with, the
 #       submitted one (the last step reports the overlap).
 #
 # Everything is written under outputs/repro/<mode>/ (results, submissions, cache, checkpoints), so the tracked
@@ -33,7 +35,7 @@ mkdir -p "$RESULTS_DIR/cands" "$SUBMISSION_DIR" "$CACHE_DIR" "$CKPT_DIR"
 B3=B3_ft_msmarco_listwise
 FUSED=C2_test_B3_a0.2_w0.3_t4
 T1=T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn
-FINAL=M4k100_test_C2_ce_ltr_csls_sinkhorn
+FINAL=M5_test_C2_ce_ltr_csls_sinkhorn
 T0=$SECONDS
 
 # step <name> <output that marks the step as done> <python module and arguments...>
@@ -59,11 +61,11 @@ if [[ "$MODE" == full ]]; then
     step "dense bi-encoder B3 (GPU)" "$RESULTS_DIR/cands/${B3}_test.npz" \
         src.dense --model sentence-transformers/msmarco-bert-base-dot-v5 --mode train --epochs 3 --save-test --exp-id "$B3"
 else
-    for f in "${B3}_val.npz" "${B3}_test.npz" M4k100_ce_val.npz M4k100_ce_test.npz; do
+    for f in "${B3}_val.npz" "${B3}_test.npz" M4k100_ce_val.npz M4k100_ce_test.npz M5k100_ce_val.npz M5k100_ce_test.npz; do
         cp "$ROOT/results/cands/$f" "$RESULTS_DIR/cands/$f"
     done
     cp "$ROOT/results/$B3.json" "$RESULTS_DIR/$B3.json"
-    echo "== model outputs from git: $B3 top-100 lists, M4k100_ce logits"
+    echo "== model outputs from git: $B3 top-100 lists, M4k100_ce and M5k100_ce logits"
 fi
 
 step "fusion: dense + BM25 + train-review route" "$RESULTS_DIR/cands/$FUSED.npz" src.fusion --dense "$B3" --test-variants 0.3:4
@@ -75,10 +77,14 @@ if [[ "$MODE" == full ]]; then
     step "cross-encoder M4 (GPU)" "$RESULTS_DIR/M4_ce.json" \
         src.rerank run --exp-id M4_ce --init bert-base-uncased --epochs 3 --epoch-select val --test-depth 50
     step "cross-encoder ranks 51-100 (GPU)" "$RESULTS_DIR/M4k100_ce.json" src.rerank extend --exp-id M4_ce --out-id M4k100_ce --depth 100
+    step "cross-encoder M5, bert-large (GPU)" "$RESULTS_DIR/M5_ce.json" \
+        src.rerank run --exp-id M5_ce --init google-bert/bert-large-uncased --epochs 2 --epoch-select val --val-depth 100 --no-test --micro-queries 1
+    step "M5 gate on val (record only)" "$RESULTS_DIR/M5_gate.json" src.stack --ce M4k100_ce,M5_ce --tag M5 --gate
+    step "cross-encoder M5, test top-100 (GPU)" "$RESULTS_DIR/M5k100_ce.json" src.rerank extend --exp-id M5_ce --out-id M5k100_ce --depth 100
 fi
 "$PYTHON" -m src.repro cands
 
-step "learning-to-rank stack, then T1" "$SUBMISSION_DIR/$FINAL.csv" src.stack --ce M4k100_ce --tag M4k100
+step "learning-to-rank stack, then T1" "$SUBMISSION_DIR/$FINAL.csv" src.stack --ce M4k100_ce,M5k100_ce --tag M5
 
 mkdir -p "$ROOT/outputs"
 cp "$SUBMISSION_DIR/$FINAL.csv" "$ROOT/outputs/${STUDENT_ID}_final.csv"

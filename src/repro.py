@@ -5,7 +5,7 @@ references below are the tracked files of the original runs (results/, submissio
   python -m src.repro data           the 4 data files match results/data_md5.txt
   python -m src.repro split          the regenerated validation split equals the tracked one
   python -m src.repro fusion         the fusion chose the same alpha as the original run (C1_B3_alpha0.2)
-  python -m src.repro cands          the regenerated T1 test lists equal the lists the cross-encoder logits belong to
+  python -m src.repro cands          the regenerated T1 test lists equal the lists the cross-encoders' logits belong to
   python -m src.repro compare F.csv  the reproduced submission against the submitted one
 """
 import argparse
@@ -18,10 +18,10 @@ import numpy as np
 from src.common import DATA_DIR, RESULTS_DIR, ROOT, data_md5, set_seed
 
 REF_RESULTS = ROOT / "results"
-FINAL = "M4k100_test_C2_ce_ltr_csls_sinkhorn"   # submitted file: Kaggle public Recall@10 0.77681
+FINAL = "M5_test_C2_ce_ltr_csls_sinkhorn"       # submitted file (#31), Kaggle public Recall@10 in results/<FINAL>.json
 C1_VAL = "C1_B3_alpha0.2"
 T1_TEST = "T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn"
-CE = "M4k100_ce"
+CES = ("M4k100_ce", "M5k100_ce")
 
 
 def fail(msg: str):
@@ -55,20 +55,23 @@ def check_fusion():
 
 
 def check_cands():
-    t1, ce = np.load(RESULTS_DIR / "cands" / f"{T1_TEST}.npz"), np.load(RESULTS_DIR / "cands" / f"{CE}_test.npz")
+    t1 = np.load(RESULTS_DIR / "cands" / f"{T1_TEST}.npz")
     pos = {q: i for i, q in enumerate(t1["query_ids"].tolist())}
-    K = ce["item_idx"].shape[1]
-    same = t1["item_idx"][[pos[q] for q in ce["query_ids"].tolist()], :K] == ce["item_idx"]
-    if not same.all():
-        fail(f"T1 test lists differ from the lists of the cross-encoder logits in {(~same.all(1)).sum():,} queries")
-    print(f"[repro] cands: T1 top-{K} lists of all {len(pos):,} test queries equal the cross-encoder's lists")
+    for name in CES:
+        ce = np.load(RESULTS_DIR / "cands" / f"{name}_test.npz")
+        K = ce["item_idx"].shape[1]
+        same = t1["item_idx"][[pos[q] for q in ce["query_ids"].tolist()], :K] == ce["item_idx"]
+        if not same.all():
+            fail(f"T1 test lists differ from the lists of the {name} logits in {(~same.all(1)).sum():,} queries")
+        print(f"[repro] cands: T1 top-{K} lists of all {len(pos):,} test queries equal the lists of the {name} logits")
 
 
 def compare(path: str):
     ref = ROOT / "submissions" / f"{FINAL}.csv"
     a, b = open(path, "rb").read(), ref.read_bytes()
+    kaggle = json.loads((REF_RESULTS / f"{FINAL}.json").read_text())["metrics"].get("kaggle_public_recall@10")
     if hashlib.md5(a).digest() == hashlib.md5(b).digest():
-        print(f"[repro] {path}: identical to submissions/{FINAL}.csv (Kaggle public Recall@10 0.77681)")
+        print(f"[repro] {path}: identical to submissions/{FINAL}.csv (Kaggle public Recall@10 {kaggle})")
         return
 
     def top(raw):

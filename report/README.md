@@ -39,10 +39,10 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 26 | `M4_test_C2_ce_ltr_csls_sinkhorn.csv` | #24와 같은 pipeline에서 cross-encoder를 3 epoch 학습(epoch는 실행 전에 고정한 규칙으로 선택)하고 test 후보를 top-50으로 늘림 (main). 기대 약 0.773 | 0.704 / 0.707♯ | **0.77389** | [26](subs/26_M4_three_epochs.md) |
 | 27 | `M4_test_C2_ce_ltr.csv` | #26에서 T1을 뺀 stack만 (ablation). 기대 약 0.770 | 0.704♯ | **0.76634** | [26](subs/26_M4_three_epochs.md) |
 | 28 | `M4_ce.csv` | M4 cross-encoder 점수만으로 #21의 top-50을 정렬 (ablation, #23과 비교). 기대 약 0.728 | 0.681 | **0.73250** | [26](subs/26_M4_three_epochs.md) |
-| 29 | `M4k100_test_C2_ce_ltr_csls_sinkhorn.csv` | #26과 같은 M4 weights로 후보 51–100위를 더 채점해 stack과 T1이 후보 100개를 봄 (main, 학습 없음). 기대 약 0.777 | 0.706 / 0.7145♯ | **0.77681** (best) | [29](subs/29_M4k100_depth100.md) |
+| 29 | `M4k100_test_C2_ce_ltr_csls_sinkhorn.csv` | #26과 같은 M4 weights로 후보 51–100위를 더 채점해 stack과 T1이 후보 100개를 봄 (main, 학습 없음). 기대 약 0.777 | 0.706 / 0.7145♯ | **0.77681** | [29](subs/29_M4k100_depth100.md) |
 | 30 | `M4k100_test_C2_ce_ltr.csv` | #29에서 T1을 뺀 stack만 (ablation). 기대 약 0.768 | 0.706♯ | **0.76674** | [29](subs/29_M4k100_depth100.md) |
-| 31 | `M5_test_C2_ce_ltr_csls_sinkhorn.csv` | #29의 stack에 bert-large cross-encoder(M5, 2 epoch)의 점수를 세 번째 feature로 더하고 그 위에 T1 (main). Test 채점은 실행 전에 정한 val 기준(+0.005)을 넘어서 진행. 기대 약 0.784 | 0.719 / 0.7165♯ | 제출 전 | [31](subs/31_M5_bert_large.md) |
-| 32 | `M5_test_C2_ce_ltr.csv` | #31에서 T1을 뺀 stack만 (ablation). 기대 약 0.779 | 0.719♯ | 제출 전 | [31](subs/31_M5_bert_large.md) |
+| 31 | `M5_test_C2_ce_ltr_csls_sinkhorn.csv` | #29의 stack에 bert-large cross-encoder(M5, 2 epoch)의 점수를 세 번째 feature로 더하고 그 위에 T1 (main). Test 채점은 실행 전에 정한 val 기준(+0.005)을 넘어서 진행. 기대 약 0.784 | 0.719 / 0.7165♯ | **0.78648** (best) | [31](subs/31_M5_bert_large.md) |
+| 32 | `M5_test_C2_ce_ltr.csv` | #31에서 T1을 뺀 stack만 (ablation). 기대 약 0.779 | 0.719♯ | **0.77691** | [31](subs/31_M5_bert_large.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
@@ -67,7 +67,7 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | ![](figures/c3_fusion.png) | C3: lexical review 경로(C2 grid), lexical + dense review route, dense review route로 대체한 경우의 V1(비용) 대 V2\*(이득) |
 | ![](figures/m3_reranker.png) | M2/M3: val에서 1단계, cross-encoder 단독, LTR stack의 recall과, 1단계 정답 순위별로 re-ranking 후 top-10에 든 비율 |
 | ![](figures/m4_training.png) | M4: cross-encoder의 epoch별 train loss와 val R@10(단독, 2-fold stack). 속이 빈 점은 M2(1-epoch schedule). Epoch는 실행 전에 고정한 규칙으로 선택 |
-| ![](figures/framework.png) | 최종 pipeline의 framework: 1단계 후보 생성(B3 dense, BM25, train-review route의 z-score fusion) → T1 → cross-encoder → learning-to-rank stack → T1. 각 학습 요소에 쓴 데이터 표시 |
+| ![](figures/framework.png) | 최종 pipeline의 framework: 1단계 후보 생성(B3 dense, BM25, train-review route의 z-score fusion) → T1 → cross-encoder 2개(bert-base M4, bert-large M5) → learning-to-rank stack → T1. 각 학습 요소에 쓴 데이터 표시 |
 | ![](figures/kaggle_progress.png) | 단계별 best 제출의 Kaggle public Recall@10과 직전 단계 대비 이득 (pipeline 순서) |
 
 ## 현재까지의 결론
@@ -104,4 +104,10 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 17. **같은 cross-encoder로 후보 51–100위까지 채점해 0.774 → 0.777 (+0.003, best). 학습 없이 GPU 1시간.**
     - Val 상한은 0.843 → 0.898로 올랐지만, stack의 R@10은 +0.002에 그쳤다. 51–100위 정답은 19%만 top-10으로 올라온다.
     - Test에서도 stack만으로는 +0.0004였다. 이득은 T1에서 나왔다(T1의 몫 +0.0076 → +0.0101). 후보 목록이 길수록 T1이 더 많이 고친다.
-    - 최종 제출은 #29다. `bash scripts/run.sh`가 이 파일을 byte 단위로 같게 다시 만든다.
+    - 이 시점의 최종 제출은 #29였다.
+18. **Bert-large cross-encoder(M5)를 stack에 더해 0.777 → 0.786 (+0.0097, best). GPU 10.6시간.**
+    - 남은 val 오류를 나누면 순서 쪽(정답이 top-100 안에 있지만 top-10 밖, 18.4%p)이 후보 쪽(10.2%p)보다 컸다. 그래서 같은 학습 방식에서 re-ranker만 키웠다(110M → 335M).
+    - Test 채점(6시간) 전에 val gate를 실행 전에 정해 두었다(stack +0.005 이상). 결과는 +0.013으로 통과했다. Query 단위로 65개를 새로 맞히고 39개를 놓쳤다(sign test p ≈ 0.01).
+    - Base와 large cross-encoder는 서로 보완한다. Large만 쓴 stack(0.7145)보다 둘을 함께 쓴 stack(0.719)이 높다.
+    - Val pool에서는 T1이 처음으로 −0.0035였지만, test에서는 T1의 몫이 +0.0096으로 그대로 남았다. T1의 val 수치는 test 효과를 부호까지 틀리게 예측할 수 있다(결론 16과 같은 방향).
+    - 최종 제출은 #31이다. `bash scripts/run.sh`가 이 파일을 byte 단위로 같게 다시 만든다.

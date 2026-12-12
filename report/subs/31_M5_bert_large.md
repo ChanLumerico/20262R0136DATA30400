@@ -7,7 +7,7 @@
 | 모델 | `google-bert/bert-large-uncased` (`bert-large-uncased`의 정식 id, 335M parameters, 24 layers). Model card의 학습 데이터는 BookCorpus와 English Wikipedia로, 지금 쓰는 `bert-base-uncased`와 같다. Amazon 데이터는 없다 (2026-12-09 Hugging Face model card metadata로 확인). 내려받기는 2026-12-09에 승인받았고, AWS에서만 받는다 |
 | 바꾼 것 | Cross-encoder의 크기만 키운다 (base 110M → large 335M). 학습 방식, hard negative, 입력 구성은 M4와 같다. 마지막 stack에는 M4의 logit을 그대로 두고 M5의 logit을 세 번째 feature로 더한다 |
 | Val R@10 | Cross-encoder 단독 0.683 (M4) → **0.6925** (M5). Stack(2-fold) 0.706 → **0.719**. Stack + T1(val pool 2,000) 0.7145 → **0.7165** |
-| Kaggle public R@10 | #31 (stack + T1, main) · #32 (stack만): 제출 전 |
+| Kaggle public R@10 | #31 (stack + T1, main) **0.78648** (#29 대비 +0.0097, 새 best) · #32 (stack만) **0.77691** (#30 대비 +0.0102). 두 개 모두 제출 전 기대 범위 안 |
 
 ## 왜 (진단)
 최종 제출 #29의 val 오류를 둘로 나누면 다음과 같다(2,000 query).
@@ -108,6 +108,26 @@
 - #32 − #30 ≥ +0.008이면 bert-large의 val 이득이 test로 옮겨졌다고 본다.
 - #31 − #32 < +0.003이면 val이 보인 대로 T1의 몫이 줄었다고 본다. 음수이면 이 조합에서는 T1을 빼는 쪽이 낫다는 증거로 기록한다.
 - 최종 Select는 #29, #31, #32 중 public이 가장 높은 것이다. 차이가 0.002 안이면 val 근거가 더 강한 M5 쪽(#31 또는 #32)을 고른다.
+
+## 결과 (Kaggle)
+| | 제출 전 기대 (중심 / 범위) | Kaggle | 비교 |
+|---|---|---|---|
+| #31 stack + T1 (main) | 0.784 / 0.775–0.792 | **0.78648** (best) | +0.0097 (#29) |
+| #32 stack만 | 0.779 / 0.772–0.786 | **0.77691** | +0.0102 (#30) |
+| #31 − #32 (stack 위 T1의 몫) | +0.005 / −0.002–+0.011 | **+0.0096** | #29에서 +0.0101 |
+
+- **두 제출 모두 범위 안이다.** 중심과의 차이는 +0.0025와 −0.0021이다.
+- **bert-large의 val 이득이 test로 옮겨졌다.** #32 − #30 = +0.0102로 미리 정한 기준(+0.008)을 넘었다. Val 이득 +0.013의 0.78배로, 지금까지 stack 증분이 옮겨진 비율(0.82배)과 비슷하다.
+- **T1의 몫은 줄지 않았다(+0.0096).** Val pool 2,000에서는 T1이 −0.0035였지만 test에서는 #29(+0.0101)와 거의 같은 몫이 남았다. Test의 T1 이득은 대부분 test 규모에서만 작동하는 capacity 몫에서 나온다고 본다. Val의 CSLS 몫은 test에서 T1이 할 일을 부호까지 틀리게 예측할 수 있다. 노트 26의 결론(T1은 test의 충돌률로 판단한다)과 같은 방향이다.
+- **최종 Select는 #31이다.** 미리 정한 규칙대로 public이 가장 높다. #29와의 차이 0.0097은 public 절반 규모에서도 noise보다 크다고 본다. 두 개를 고를 수 있으면 두 번째는 #29가 안전하다(top-10의 83%가 같고, 다른 cross-encoder 조합이다).
+
+## 교훈
+- **같은 학습 방식에서 re-ranker를 키우는 것이 남은 오류(순서)에 맞는 수단이었다.** 오류를 나눠 보고(top-100 안 18.4%p, 밖 10.2%p) 큰 쪽을 골랐고, 이득(+0.0097)은 후보를 늘린 실험(+0.0029)보다 컸다.
+- **두 cross-encoder는 서로 보완한다.** Large 하나만 쓴 stack보다 base와 large를 함께 쓴 stack이 val에서 높았다(0.7145 → 0.719). 크기가 다른 두 모델이 서로 다른 실수를 한다.
+- **비싼 단계 앞에 미리 정한 gate를 두면 GPU 시간을 근거 있게 쓸 수 있다.** 이번에는 통과했지만, 실패했다면 6시간을 아꼈을 것이다.
+- **비용**: GPU 10.6시간(L4)에 Kaggle +0.0097.
+- **최종 pipeline**: 1단계(B3 dense + BM25 + train-review route) → T1 top-100 → cross-encoder 2개(bert-base 3 epoch, bert-large 2 epoch) → learning-to-rank stack → T1. Kaggle 0.487(BM25) → **0.786**.
+- 재현: `bash scripts/run.sh`가 이 제출(#31)을 `outputs/2022320102_final.csv`로 다시 만든다. 세 모델의 출력(B3 top-100, M4k100과 M5k100 logit)은 git에서 읽고, 나머지 단계는 4개 데이터 파일에서 다시 계산한다. 결과는 제출 파일과 byte 단위로 같다(Mac CPU 3분, 2026-12-12 확인). `bash scripts/run.sh full`은 세 모델까지 다시 학습한다(L4 약 16시간, 끝까지 돌려 보지는 않았다).
 
 ## 메모
 - 첫 실행(2026-12-10)은 모델 다운로드 단계에서 멈췄다. AWS의 huggingface_hub(transformers 5.20과 함께 설치된 1.x)에서 짧은 이름 `bert-large-uncased`로 `snapshot_download`를 부르자 HTTP 404가 났다. Mac(huggingface_hub 0.36)에서는 같은 이름이 정식 id로 연결된다. 정식 id `google-bert/bert-large-uncased`로 파일 5개를 하나씩 받도록 바꿨다(다섯 파일 모두 이 id에서 열리는 것을 metadata로 확인). 학습은 시작 전이었으므로 결과에는 영향이 없다.

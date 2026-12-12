@@ -524,11 +524,11 @@ def fig_framework():
     ax.text(73, 34.6, "top-100 candidates of every query", fontsize=6.6, color=TEXT2, ha="center", va="bottom")
     path([(57, 45.5), (57, 25)], ls="--")
     ax.text(57.8, 40.5, "first-stage score s", fontsize=6.6, color=TEXT2, ha="left", va="center")
-    box(1, 9, 26, 16, "rerank", "Cross-encoder", ["bert-base-uncased, 1 logit c", "[CLS] reviews [SEP] item [SEP]",
-                                                   "loss: 1 gold vs. 7 hard negatives"], "trained: 18k train queries, 3 epochs")
+    box(1, 9, 26, 16, "rerank", "Two cross-encoders", ["bert-base (M4, 3 epochs): logit $c_1$", "bert-large (M5, 2 epochs): logit $c_2$",
+                                                        "loss: 1 gold vs. 7 hard negatives"], "trained: 18k train queries")
     arrow((27, 17), (33, 17))
-    box(33, 9, 27, 16, "rerank", "Learning-to-rank stack", ["$w_s\\,s + w_c\\,c$", "conditional logit (listwise softmax)"],
-        "fitted: 2k val queries, 2 weights")
+    box(33, 9, 27, 16, "rerank", "Learning-to-rank stack", ["$w_s\\,s + w_1 c_1 + w_2 c_2$", "conditional logit (listwise softmax)"],
+        "fitted: 2k val queries, 3 weights")
     arrow((60, 17), (65, 17))
     box(65, 9, 23, 16, "t1", "T1 again", ["CSLS, then capacity Sinkhorn", "on the stacked score"], "beta: MLE on val; no test labels")
     arrow((88, 17), (90.5, 17))
@@ -543,7 +543,7 @@ def fig_kaggle_progress():
     """Kaggle public Recall@10 of the best submission after each stage of the pipeline."""
     steps = [("A_test_bm25_nomask", "BM25"), ("B3_ft_msmarco_listwise", "dense\nbi-encoder (B3)"), ("C1_test_B3_alpha0.2", "fusion\ndense + BM25"),
              ("C2_test_B3_a0.2_w0.3_t4", "+ train-review\nroute"), ("T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn", "+ T1"),
-             ("M4k100_test_C2_ce_ltr", "+ cross-encoder\nLTR stack"), ("M4k100_test_C2_ce_ltr_csls_sinkhorn", "+ T1 again")]
+             ("M5_test_C2_ce_ltr", "+ cross-encoders\nLTR stack"), ("M5_test_C2_ce_ltr_csls_sinkhorn", "+ T1 again")]
     pts = []
     for exp, label in steps:
         if (RESULTS_DIR / f"{exp}.json").exists():

@@ -22,10 +22,10 @@ data/project_release/
 
 ```bash
 bash scripts/run.sh          # about 3-5 min on a laptop CPU
-bash scripts/run.sh full     # about 5 h on one NVIDIA L4 GPU
+bash scripts/run.sh full     # about 16 h on one NVIDIA L4 GPU
 ```
 
-Both modes write `outputs/2022320102_final.csv`, the final submission (Kaggle public Recall@10 0.77681). Intermediate files go to `outputs/repro/<mode>/`, so the tracked `results/` and `submissions/` are never modified. A finished step is skipped when the script is started again.
+Both modes write `outputs/2022320102_final.csv`, the final submission (Kaggle public Recall@10 0.78648). Intermediate files go to `outputs/repro/<mode>/`, so the tracked `results/` and `submissions/` are never modified. A finished step is skipped when the script is started again.
 
 - **Default mode (`cpu`)** recomputes every CPU stage from the 4 data files:
   - the validation split,
@@ -34,10 +34,11 @@ Both modes write `outputs/2022320102_final.csv`, the final submission (Kaggle pu
   - T1 re-ranking (CSLS, then capacity Sinkhorn),
   - the learning-to-rank stack fitted on the validation queries, and T1 again.
 
-  It takes the outputs of the two GPU-trained models from git: the dense bi-encoder's top-100 lists (`results/cands/B3_ft_msmarco_listwise_*.npz`) and the cross-encoder logits (`results/cands/M4k100_ce_*.npz`). The output is byte-identical to `submissions/M4k100_test_C2_ce_ltr_csls_sinkhorn.csv`.
-- **`full` mode** also retrains both models from public checkpoints, which are downloaded from the Hugging Face Hub:
+  It takes the outputs of the three GPU-trained models from git: the dense bi-encoder's top-100 lists (`results/cands/B3_ft_msmarco_listwise_*.npz`) and the logits of the two cross-encoders (`results/cands/M4k100_ce_*.npz`, `results/cands/M5k100_ce_*.npz`). The output is byte-identical to `submissions/M5_test_C2_ce_ltr_csls_sinkhorn.csv`.
+- **`full` mode** also retrains the three models from public checkpoints, which are downloaded from the Hugging Face Hub:
   - the dense bi-encoder from `sentence-transformers/msmarco-bert-base-dot-v5`,
-  - the cross-encoder from `bert-base-uncased`.
+  - the base cross-encoder (M4) from `bert-base-uncased`,
+  - the large cross-encoder (M5) from `google-bert/bert-large-uncased`.
 
   It runs on CUDA, MPS or CPU, but needs a GPU in practice. GPU training is not bit-reproducible, so the final step reports the overlap with the submitted file.
 
