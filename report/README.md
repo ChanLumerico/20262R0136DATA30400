@@ -41,12 +41,14 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 28 | `M4_ce.csv` | M4 cross-encoder 점수만으로 #21의 top-50을 정렬 (ablation, #23과 비교). 기대 약 0.728 | 0.681 | **0.73250** | [26](subs/26_M4_three_epochs.md) |
 | 29 | `M4k100_test_C2_ce_ltr_csls_sinkhorn.csv` | #26과 같은 M4 weights로 후보 51–100위를 더 채점해 stack과 T1이 후보 100개를 봄 (main, 학습 없음). 기대 약 0.777 | 0.706 / 0.7145♯ | **0.77681** (best) | [29](subs/29_M4k100_depth100.md) |
 | 30 | `M4k100_test_C2_ce_ltr.csv` | #29에서 T1을 뺀 stack만 (ablation). 기대 약 0.768 | 0.706♯ | **0.76674** | [29](subs/29_M4k100_depth100.md) |
+| 31 | `M5_test_C2_ce_ltr_csls_sinkhorn.csv` | #29의 stack에 bert-large cross-encoder(M5, 2 epoch)의 점수를 세 번째 feature로 더하고 그 위에 T1 (main). Test 채점은 실행 전에 정한 val 기준(+0.005)을 넘어서 진행. 기대 약 0.784 | 0.719 / 0.7165♯ | 제출 전 | [31](subs/31_M5_bert_large.md) |
+| 32 | `M5_test_C2_ce_ltr.csv` | #31에서 T1을 뺀 stack만 (ablation). 기대 약 0.779 | 0.719♯ | 제출 전 | [31](subs/31_M5_bert_large.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
 ‡ V1과 V2\*의 평균. V2\*는 dense와 BM25에는 review 5개를, review 경로에만 review 0–2번을 쓴다. 노트 09 참조.
 ¶ C1 val(2,000 query)에서의 변화량. Test 규모(19,858 query)의 효과는 val로 잴 수 없어서 BM25 testbed(train query 20,000개)로 쟀다. 노트 21 참조.
-♯ Stack 가중치를 val의 한쪽 절반으로 학습하고 다른 절반에서 잰 값(2-fold). 1단계는 C1이다(review route는 val에서 검증할 수 없음). "/" 뒤의 값(0.696, 0.707, 0.7145)은 val pool 2,000에서 T1까지 적용한 값. 노트 24, 26, 29 참조.
+♯ Stack 가중치를 val의 한쪽 절반으로 학습하고 다른 절반에서 잰 값(2-fold). 1단계는 C1이다(review route는 val에서 검증할 수 없음). "/" 뒤의 값(0.696, 0.707, 0.7145, 0.7165)은 val pool 2,000에서 T1까지 적용한 값. 노트 24, 26, 29, 31 참조.
 § B3all은 val 상품을 학습에 썼으므로 validation이 불가능하다. Hyperparameter는 B3로 검증한 값을 그대로 쓴다.
 
 ## Figures
