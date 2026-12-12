@@ -75,6 +75,8 @@ Checks run along the way (`src/repro.py`): the data checksums, the validation sp
 | `notebooks/aws_M5_large.ipynb` | One-click AWS run for M5: bert-large cross-encoder (2 epochs, val top-100), the val gate, and the test top-100 only if the gate passes, push |
 | `notebooks/aws_M6_itemview.ipynb` | One-click AWS run for M6: bert-large cross-encoder with a 224-token review budget so that more of the item text fits, the val gate against the M4 + M5 stack, and the test top-100 only if the gate passes, push |
 | `src/analysis_c3.py` | C3 diagnostics: exact duplicate reviews and truncation of review concatenations (aggregates only) |
+| `src/diag_item_view.py` | M6 check (note 33): M5 vs. M6 on val by the share of the gold item text seen and by review length, and what M6 adds to the stack (aggregates only) |
+| `src/cases.py` | Case candidates for the report: val query ids, ranks per stage, lengths and catalog titles by failure/success type (no review text) |
 | `report/` | Per-submission notes (what, why, theory, expectation, result) and figures |
 | `src/repro.py` | Checks used by `scripts/run.sh` (data checksums, split, fusion weight, candidate lists, final file) |
 | `scripts/` | Entry-point shell scripts: `run.sh` (reproduction of the final submission), `exp_a.sh` |

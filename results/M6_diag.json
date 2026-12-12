@@ -1,0 +1,188 @@
+{
+ "r@10": {
+  "first": 0.6405,
+  "M4k100_ce": 0.683,
+  "M5k100_ce": 0.6925,
+  "M6_ce": 0.6815,
+  "stack_without": 0.719,
+  "stack_with": 0.7265
+ },
+ "gold_fully_seen": {
+  "320": 0.387,
+  "224": 0.557
+ },
+ "by_gold_seen_at_320": {
+  "all": {
+   "n": 657,
+   "first": 0.7017,
+   "M5k100_ce": 0.7976,
+   "M6_ce": 0.793,
+   "stack_without": 0.8219,
+   "stack_with": 0.8265,
+   "M6_minus_M5": -0.0046,
+   "stack_gain": 0.0046,
+   "gold_fully_seen_320": 1.0,
+   "gold_fully_seen_224": 1.0
+  },
+  "75-100%": {
+   "n": 295,
+   "first": 0.7119,
+   "M5k100_ce": 0.7932,
+   "M6_ce": 0.7831,
+   "stack_without": 0.8034,
+   "stack_with": 0.8169,
+   "M6_minus_M5": -0.0101,
+   "stack_gain": 0.0135,
+   "gold_fully_seen_320": 0.0,
+   "gold_fully_seen_224": 0.692
+  },
+  "50-75%": {
+   "n": 509,
+   "first": 0.6994,
+   "M5k100_ce": 0.7367,
+   "M6_ce": 0.7132,
+   "stack_without": 0.7701,
+   "stack_with": 0.778,
+   "M6_minus_M5": -0.0235,
+   "stack_gain": 0.0079,
+   "gold_fully_seen_320": 0.0,
+   "gold_fully_seen_224": 0.226
+  },
+  "<50%": {
+   "n": 335,
+   "first": 0.7582,
+   "M5k100_ce": 0.7522,
+   "M6_ce": 0.7403,
+   "stack_without": 0.803,
+   "stack_with": 0.8149,
+   "M6_minus_M5": -0.0119,
+   "stack_gain": 0.0119,
+   "gold_fully_seen_320": 0.0,
+   "gold_fully_seen_224": 0.0
+  }
+ },
+ "by_group": {
+  "fully seen at both budgets": {
+   "n": 657,
+   "first": 0.7017,
+   "M5k100_ce": 0.7976,
+   "M6_ce": 0.793,
+   "stack_without": 0.8219,
+   "stack_with": 0.8265,
+   "M6_minus_M5": -0.0046,
+   "stack_gain": 0.0046,
+   "gold_fully_seen_320": 1.0,
+   "gold_fully_seen_224": 1.0
+  },
+  "newly fully seen at 224": {
+   "n": 319,
+   "first": 0.7398,
+   "M5k100_ce": 0.8056,
+   "M6_ce": 0.7618,
+   "stack_without": 0.815,
+   "stack_with": 0.8245,
+   "M6_minus_M5": -0.0438,
+   "stack_gain": 0.0095,
+   "gold_fully_seen_320": 0.0,
+   "gold_fully_seen_224": 1.0
+  },
+  "still cut at 224": {
+   "n": 820,
+   "first": 0.7122,
+   "M5k100_ce": 0.7366,
+   "M6_ce": 0.7305,
+   "stack_without": 0.778,
+   "stack_with": 0.789,
+   "M6_minus_M5": -0.0061,
+   "stack_gain": 0.011,
+   "gold_fully_seen_320": 0.0,
+   "gold_fully_seen_224": 0.0
+  }
+ },
+ "by_review_wordpieces": {
+  "0-224": {
+   "n": 354,
+   "first": 0.661,
+   "M5k100_ce": 0.7571,
+   "M6_ce": 0.7599,
+   "stack_without": 0.774,
+   "stack_with": 0.7712,
+   "M6_minus_M5": 0.0028,
+   "stack_gain": -0.0028,
+   "gold_fully_seen_320": 0.669,
+   "gold_fully_seen_224": 0.669
+  },
+  "224-320": {
+   "n": 369,
+   "first": 0.6883,
+   "M5k100_ce": 0.7615,
+   "M6_ce": 0.7534,
+   "stack_without": 0.7805,
+   "stack_with": 0.8022,
+   "M6_minus_M5": -0.0081,
+   "stack_gain": 0.0217,
+   "gold_fully_seen_320": 0.42,
+   "gold_fully_seen_224": 0.545
+  },
+  "320-480": {
+   "n": 421,
+   "first": 0.753,
+   "M5k100_ce": 0.7648,
+   "M6_ce": 0.7506,
+   "stack_without": 0.8029,
+   "stack_with": 0.8147,
+   "M6_minus_M5": -0.0142,
+   "stack_gain": 0.0118,
+   "gold_fully_seen_320": 0.285,
+   "gold_fully_seen_224": 0.542
+  },
+  "480-800": {
+   "n": 392,
+   "first": 0.7219,
+   "M5k100_ce": 0.7832,
+   "M6_ce": 0.773,
+   "stack_without": 0.8265,
+   "stack_with": 0.8291,
+   "M6_minus_M5": -0.0102,
+   "stack_gain": 0.0026,
+   "gold_fully_seen_320": 0.242,
+   "gold_fully_seen_224": 0.495
+  },
+  "800-": {
+   "n": 260,
+   "first": 0.7423,
+   "M5k100_ce": 0.7962,
+   "M6_ce": 0.7577,
+   "stack_without": 0.8231,
+   "stack_with": 0.8308,
+   "M6_minus_M5": -0.0385,
+   "stack_gain": 0.0077,
+   "gold_fully_seen_320": 0.192,
+   "gold_fully_seen_224": 0.446
+  }
+ },
+ "stack_with_vs_without": {
+  "only_first": 36,
+  "only_second": 21,
+  "p_two_sided": 0.0627
+ },
+ "M6_vs_M5_alone": {
+  "only_first": 83,
+  "only_second": 105,
+  "p_two_sided": 0.1254
+ },
+ "diversity": {
+  "M4k100_ce~M5k100_ce": {
+   "within_query_logit_corr": 0.843,
+   "top10_hit_disagreement": 0.102
+  },
+  "M5k100_ce~M6_ce": {
+   "within_query_logit_corr": 0.904,
+   "top10_hit_disagreement": 0.094
+  },
+  "M4k100_ce~M6_ce": {
+   "within_query_logit_corr": 0.805,
+   "top10_hit_disagreement": 0.119
+  }
+ }
+}

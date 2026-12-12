@@ -1,0 +1,663 @@
+{
+ "config": {
+  "cross_encoders": [
+   "M4k100_ce",
+   "M5k100_ce"
+  ],
+  "val_first_stage": "C1_B3_alpha0.2",
+  "query_budget": 320,
+  "n_queries": 2000
+ },
+ "counts": {
+  "rescued": 54,
+  "demoted": 63,
+  "not_retrieved": 204,
+  "near_duplicate": 23,
+  "item_cut": 66,
+  "stack_rank1_wrong": 1189,
+  "wrong_top1_same_category_share": 0.966,
+  "wrong_top1_same_category_n": 615
+ },
+ "cases": {
+  "rescued": [
+   {
+    "query_id": "TR14513",
+    "gold_item": "I36857",
+    "gold_title": "Thymes Simmered Cider Poured Candle, Mug",
+    "gold_store": "Thymes",
+    "gold_category": "Home Décor Products",
+    "gold_words": 199,
+    "gold_seen_by_ce": 0.677,
+    "review_words": 404,
+    "rank": {
+     "first": 98,
+     "M4k100_ce": 1,
+     "M5k100_ce": 1,
+     "stack": 1
+    },
+    "top1_item": "I36857",
+    "top1_title": "Thymes Simmered Cider Poured Candle, Mug",
+    "top1_category": "Home Décor Products",
+    "top1_same_store": false,
+    "top1_title_jaccard": 1.0
+   },
+   {
+    "query_id": "TR09676",
+    "gold_item": "I23545",
+    "gold_title": "IPARTS EXPERT Cold Brew Coffee Maker, 68oz/2L Ice Coffee Makers - BPA Free and Removable Mesh Filter, Durable Shatterproof Plastic Ice Coffee Tea Maker Pitcher",
+    "gold_store": "IPARTS EXPERT",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 179,
+    "gold_seen_by_ce": 0.775,
+    "review_words": 608,
+    "rank": {
+     "first": 82,
+     "M4k100_ce": 1,
+     "M5k100_ce": 1,
+     "stack": 1
+    },
+    "top1_item": "I23545",
+    "top1_title": "IPARTS EXPERT Cold Brew Coffee Maker, 68oz/2L Ice Coffee Makers - BPA Free and Removable Mesh Filter, Durable Shatterproof Plastic Ice Coffee Tea Maker Pitcher",
+    "top1_category": "Kitchen & Dining",
+    "top1_same_store": false,
+    "top1_title_jaccard": 1.0
+   },
+   {
+    "query_id": "TR15965",
+    "gold_item": "I36982",
+    "gold_title": "EARLY BIRD Performance 10 Inch Memory Foam Mattress, Twin XL, Cooling Copper Infusion",
+    "gold_store": "EARLY BIRD",
+    "gold_category": "Furniture",
+    "gold_words": 484,
+    "gold_seen_by_ce": 0.371,
+    "review_words": 665,
+    "rank": {
+     "first": 71,
+     "M4k100_ce": 1,
+     "M5k100_ce": 1,
+     "stack": 1
+    },
+    "top1_item": "I36982",
+    "top1_title": "EARLY BIRD Performance 10 Inch Memory Foam Mattress, Twin XL, Cooling Copper Infusion",
+    "top1_category": "Furniture",
+    "top1_same_store": false,
+    "top1_title_jaccard": 1.0
+   },
+   {
+    "query_id": "TR16735",
+    "gold_item": "I44998",
+    "gold_title": "Primitives By Kathy Black 3\" x 2-1/2\" Box Sign - \"Be Nice Or Leave\"",
+    "gold_store": "Primitives by Kathy",
+    "gold_category": "Home Décor Products",
+    "gold_words": 110,
+    "gold_seen_by_ce": 1.0,
+    "review_words": 147,
+    "rank": {
+     "first": 71,
+     "M4k100_ce": 1,
+     "M5k100_ce": 1,
+     "stack": 1
+    },
+    "top1_item": "I44998",
+    "top1_title": "Primitives By Kathy Black 3\" x 2-1/2\" Box Sign - \"Be Nice Or Leave\"",
+    "top1_category": "Home Décor Products",
+    "top1_same_store": false,
+    "top1_title_jaccard": 1.0
+   },
+   {
+    "query_id": "TR12091",
+    "gold_item": "I20127",
+    "gold_title": "Best Home Fashion Lace Overlay Thermal Insulated Solid Blackout Curtains - Stainless Steel Nickel Grommet Top - Mint - 52\" W x 84\" L - (Set of 2 Panels)",
+    "gold_store": "Best Home Fashion",
+    "gold_category": "Home Décor Products",
+    "gold_words": 59,
+    "gold_seen_by_ce": 1.0,
+    "review_words": 296,
+    "rank": {
+     "first": 56,
+     "M4k100_ce": 1,
+     "M5k100_ce": 1,
+     "stack": 1
+    },
+    "top1_item": "I20127",
+    "top1_title": "Best Home Fashion Lace Overlay Thermal Insulated Solid Blackout Curtains - Stainless Steel Nickel Grommet Top - Mint - 52\" W x 84\" L - (Set of 2 Panels)",
+    "top1_category": "Home Décor Products",
+    "top1_same_store": false,
+    "top1_title_jaccard": 1.0
+   },
+   {
+    "query_id": "TR00771",
+    "gold_item": "I49496",
+    "gold_title": "Marvel Gotg Vol 2 Groot 18 Oz Ceramic Oval Mug",
+    "gold_store": "Vandor",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 130,
+    "gold_seen_by_ce": 1.0,
+    "review_words": 389,
+    "rank": {
+     "first": 53,
+     "M4k100_ce": 1,
+     "M5k100_ce": 1,
+     "stack": 1
+    },
+    "top1_item": "I49496",
+    "top1_title": "Marvel Gotg Vol 2 Groot 18 Oz Ceramic Oval Mug",
+    "top1_category": "Kitchen & Dining",
+    "top1_same_store": false,
+    "top1_title_jaccard": 1.0
+   }
+  ],
+  "demoted": [
+   {
+    "query_id": "TR19147",
+    "gold_item": "I23575",
+    "gold_title": "theaoo Under Cabinet Paper Towel Holder for Kitchen, Adhesive Paper Towel Roll Rack for Bathroom Towel, SUS304 Stainless Steel Wall Mount, Both Available for Adhesive and Screws",
+    "gold_store": "theaoo",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 159,
+    "gold_seen_by_ce": 0.833,
+    "review_words": 333,
+    "rank": {
+     "first": 1,
+     "M4k100_ce": 17,
+     "M5k100_ce": 48,
+     "stack": 19
+    },
+    "top1_item": "I39133",
+    "top1_title": "Paper Towel Holder Wall Mount,Self Adhesive Paper Towel Holders Under Cabinet with Screws,13.4 Inch Bathroom Towel Holder,Adapt to Paper Towel Holder for Kitchen (Black)",
+    "top1_category": "Kitchen & Dining",
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.4
+   },
+   {
+    "query_id": "TR17838",
+    "gold_item": "I42291",
+    "gold_title": "Kraus KRM-11DG Multipurpose Over Sink Roll-Up Dish Drying Rack, Dark Grey",
+    "gold_store": "Kraus",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 578,
+    "gold_seen_by_ce": 0.371,
+    "review_words": 427,
+    "rank": {
+     "first": 1,
+     "M4k100_ce": 51,
+     "M5k100_ce": 51,
+     "stack": 14
+    },
+    "top1_item": "I36766",
+    "top1_title": "Ymadpke Roll Up Dish Drying Rack, Large Dish Drying Rack, Dish Rack Over Sink, Collapsible Multipurpose Silicone Coated Stainless Steel Dish Drainer Mat, Dish Drainer Tray, Grey (18.5\" L X 16\" W)",
+    "top1_category": null,
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.31
+   },
+   {
+    "query_id": "TR06656",
+    "gold_item": "I07266",
+    "gold_title": "2-inch Flat Slat Faux Wood Cordless Room Darkening Blind for Windows - Starting at $18.97 - (Over 1,000 Custom Sizes) Faux Wood Blinds, Window Blinds Cordless, White - 46\" W x 60\" H",
+    "gold_store": "Lumino",
+    "gold_category": "Home Décor Products",
+    "gold_words": 249,
+    "gold_seen_by_ce": 0.583,
+    "review_words": 962,
+    "rank": {
+     "first": 1,
+     "M4k100_ce": 10,
+     "M5k100_ce": 30,
+     "stack": 11
+    },
+    "top1_item": "I25633",
+    "top1_title": "Homepointe 5864FWW White Fauxwood Mini Blind, 2-Inch by 58-Inch by 64-Inch",
+    "top1_category": null,
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.111
+   },
+   {
+    "query_id": "TR13684",
+    "gold_item": "I05996",
+    "gold_title": "KXLife 2 Pack Small Spring Tension Curtain Rod for Window Cupboard Closet (White, 12 to 20 Inch)",
+    "gold_store": "KXLIFE",
+    "gold_category": "Home Décor Products",
+    "gold_words": 117,
+    "gold_seen_by_ce": 1.0,
+    "review_words": 353,
+    "rank": {
+     "first": 2,
+     "M4k100_ce": 47,
+     "M5k100_ce": 26,
+     "stack": 27
+    },
+    "top1_item": "I07299",
+    "top1_title": "KXLIFE 6 Pack Spring Tension Curtain Rod, Cupboard Bars Rod, 22-35\", White",
+    "top1_category": null,
+    "top1_same_store": true,
+    "top1_title_jaccard": 0.381
+   },
+   {
+    "query_id": "TR00058",
+    "gold_item": "I16919",
+    "gold_title": "L-Shaped Bunk Beds for 4, Twin Over Twin Bunk Beds with Drawers, Solid Wood Triple Bunk Bed for Kids, Teens, Adults (Gray)",
+    "gold_store": "Bellemave",
+    "gold_category": "Furniture",
+    "gold_words": 500,
+    "gold_seen_by_ce": 0.371,
+    "review_words": 767,
+    "rank": {
+     "first": 2,
+     "M4k100_ce": 33,
+     "M5k100_ce": 36,
+     "stack": 19
+    },
+    "top1_item": "I47997",
+    "top1_title": "ACME Furniture Micah Bunk Bed with Trundle and 3 Drawers, Espresso, Twin over Twin",
+    "top1_category": "Furniture",
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.24
+   },
+   {
+    "query_id": "TR19566",
+    "gold_item": "I03404",
+    "gold_title": "GEZAN 12 Cavity Non Stick Donut Baking Pan",
+    "gold_store": "Gezan",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 327,
+    "gold_seen_by_ce": 0.532,
+    "review_words": 206,
+    "rank": {
+     "first": 2,
+     "M4k100_ce": 27,
+     "M5k100_ce": 41,
+     "stack": 17
+    },
+    "top1_item": "I21702",
+    "top1_title": "iProTech Donut Pan-2 Pack, 12-Cavity Non-Stick Carbon Steel Cake Bagel Baking Doughnut Mold For Oven Baking (2 Pack)",
+    "top1_category": null,
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.368
+   }
+  ],
+  "not_retrieved": [
+   {
+    "query_id": "TR00038",
+    "gold_item": "I04398",
+    "gold_title": "Stainless Steel Serving Cooking Kitchen Utensil - Will Last Your Kitchen a Lifetime, Guaranteed - Meticulous Craftsmanship, Sleek Modern Design.",
+    "gold_store": "Soltam Professional Cookware",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 217,
+    "gold_seen_by_ce": 0.63,
+    "review_words": 346,
+    "rank": {
+     "first": null,
+     "M4k100_ce": null,
+     "M5k100_ce": null,
+     "stack": null
+    },
+    "top1_item": "I16266",
+    "top1_title": "Tablecraft 32410 Wok Spoon with Bamboo Handle, 16\", Brown and Tablecraft 32409 Wok Skimmer with Bamboo Handle, 15\", Brown - Wok Skimmer & Wok Spoon",
+    "top1_category": "Kitchen & Dining",
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.0
+   },
+   {
+    "query_id": "TR00144",
+    "gold_item": "I07037",
+    "gold_title": "Simple Modern Insulated Lunch Tote Bag for Women, Men, Work | Reusable Insulated Meal Box Container| Cara Lena Collection | 4 Liter, Floral Swirl",
+    "gold_store": "Simple Modern",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 153,
+    "gold_seen_by_ce": 0.904,
+    "review_words": 392,
+    "rank": {
+     "first": null,
+     "M4k100_ce": null,
+     "M5k100_ce": null,
+     "stack": null
+    },
+    "top1_item": "I28300",
+    "top1_title": "Bentology Insulated Lunch Box w Snack Pocket & Water Bottle Holder - Boys or Kids Lunchbox Tote Keeps Food Hotter or Colder Longer - Reusable Bag Fits Bento Boxes, Ice Packs, Nesting Containers w Lids",
+    "top1_category": "Kitchen & Dining",
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.133
+   },
+   {
+    "query_id": "TR00145",
+    "gold_item": "I23639",
+    "gold_title": "Chef Craft 6\" Santoku Knife with Sheath, 6\", Green",
+    "gold_store": "Chef Craft",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 141,
+    "gold_seen_by_ce": 1.0,
+    "review_words": 281,
+    "rank": {
+     "first": null,
+     "M4k100_ce": null,
+     "M5k100_ce": null,
+     "stack": null
+    },
+    "top1_item": "I10682",
+    "top1_title": "Walfos Bread Knife with Sheath, Serrated Bread Knife with Upgraded Stainless Steel, Ultra-Sharp, 8-Inch Blade, Bread Slice Knife for Slicing Homemade Bread, Bagels, Cake",
+    "top1_category": null,
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.12
+   },
+   {
+    "query_id": "TR00220",
+    "gold_item": "I43678",
+    "gold_title": "ExcelSteel Heavy Gauge Mesh Colander With Santopreme Handles, 11-1/4-Inch",
+    "gold_store": "EXCELSTEEL",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 75,
+    "gold_seen_by_ce": 1.0,
+    "review_words": 330,
+    "rank": {
+     "first": null,
+     "M4k100_ce": null,
+     "M5k100_ce": null,
+     "stack": null
+    },
+    "top1_item": "I37385",
+    "top1_title": "Home Basics Stainin Stainless Steel Deep Colander Strainer |Rust Proof | Kitchen Food Staining, Washing, Draining and Rinsing Pasta, Vegetables & Frui, 5 quart, Silver",
+    "top1_category": null,
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.029
+   },
+   {
+    "query_id": "TR00231",
+    "gold_item": "I01225",
+    "gold_title": "Alaterre Furniture Rustic Cottage End Table with 2 Shelves, 15D x 20W x 27H in, Blue",
+    "gold_store": "Alaterre Furniture",
+    "gold_category": "Furniture",
+    "gold_words": 143,
+    "gold_seen_by_ce": 1.0,
+    "review_words": 99,
+    "rank": {
+     "first": null,
+     "M4k100_ce": null,
+     "M5k100_ce": null,
+     "stack": null
+    },
+    "top1_item": "I02141",
+    "top1_title": "Signature Design by Ashley Kisper Mid-Century Modern Square End Table with Cabinet Storage Space, Dark Brown",
+    "top1_category": "Furniture",
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.103
+   },
+   {
+    "query_id": "TR00263",
+    "gold_item": "I46481",
+    "gold_title": "OFM ESS Collection Upholstered Armless Swivel Task Chair, 22.75in. D x 24.50in. W x 34in. - 39in. H, Black",
+    "gold_store": "HON",
+    "gold_category": "Furniture",
+    "gold_words": 171,
+    "gold_seen_by_ce": 0.808,
+    "review_words": 398,
+    "rank": {
+     "first": null,
+     "M4k100_ce": null,
+     "M5k100_ce": null,
+     "stack": null
+    },
+    "top1_item": "I24172",
+    "top1_title": "Duhome Rolling Home Office Desk Chairs for Teens, Adjustable Task Chair No Arms Desk Chair with Backrest for Home Office Bedroom Barber Grey Velvet",
+    "top1_category": "Furniture",
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.056
+   }
+  ],
+  "near_duplicate": [
+   {
+    "query_id": "TR09965",
+    "gold_item": "I19755",
+    "gold_title": "Discovery World Furniture Twin Over Full Stair Stepper Bed with Trundle in White Finish",
+    "gold_store": "Discovery World Furniture",
+    "gold_category": "Furniture",
+    "gold_words": 288,
+    "gold_seen_by_ce": 0.562,
+    "review_words": 889,
+    "rank": {
+     "first": 6,
+     "M4k100_ce": 3,
+     "M5k100_ce": 2,
+     "stack": 2
+    },
+    "top1_item": "I11634",
+    "top1_title": "Discovery World Furniture Twin Over Twin Stair Stepper Bed with Trundle in White Finish",
+    "top1_category": "Furniture",
+    "top1_same_store": true,
+    "top1_title_jaccard": 0.929
+   },
+   {
+    "query_id": "TR12418",
+    "gold_item": "I03120",
+    "gold_title": "mecor Twin Over Twin Metal Convertible Bunk Bed - Sturdy Metal Frame with Removable Ladder & Safety Guard Rail - for Boys, Girls, Kids, Teens - Black",
+    "gold_store": "mecor",
+    "gold_category": "Furniture",
+    "gold_words": 185,
+    "gold_seen_by_ce": 0.787,
+    "review_words": 297,
+    "rank": {
+     "first": 2,
+     "M4k100_ce": 2,
+     "M5k100_ce": 2,
+     "stack": 2
+    },
+    "top1_item": "I35613",
+    "top1_title": "mecor Twin Over Twin Metal Convertible Bunk Bed - Sturdy Metal Frame with Removable Ladder & Safety Guard Rail - for Boys, Girls, Kids, Teens - White",
+    "top1_category": "Furniture",
+    "top1_same_store": true,
+    "top1_title_jaccard": 0.909
+   },
+   {
+    "query_id": "TR07707",
+    "gold_item": "I26163",
+    "gold_title": "Gourmia GCM470 Coffee Maker with Built-in Grinder - Beans or Pre-Ground - Programmable Timer & LED Display - 10 Cup - Automatic Drip - Glass Carafe - Auto Shut-Off - Stainless Steel",
+    "gold_store": "Gourmia",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 356,
+    "gold_seen_by_ce": 0.4,
+    "review_words": 1277,
+    "rank": {
+     "first": 5,
+     "M4k100_ce": 2,
+     "M5k100_ce": 1,
+     "stack": 2
+    },
+    "top1_item": "I21260",
+    "top1_title": "Gourmia GCM4700 Coffee Maker with Built-in Grinder - Beans or Pre-Ground - Programmable Timer & LED Display - 10 Cup - Automatic Drip - Glass Carafe - Auto Shut-Off - 1050W - Stainless Steel",
+    "top1_category": "Kitchen & Dining",
+    "top1_same_store": true,
+    "top1_title_jaccard": 0.897
+   },
+   {
+    "query_id": "TR04496",
+    "gold_item": "I20066",
+    "gold_title": "Baby Delight Go with Me Venture Portable Chair | Indoor and Outdoor | Sun Canopy | 3 Child Growth Stages | Pink",
+    "gold_store": "Baby Delight",
+    "gold_category": "Furniture",
+    "gold_words": 299,
+    "gold_seen_by_ce": 0.528,
+    "review_words": 453,
+    "rank": {
+     "first": 3,
+     "M4k100_ce": 2,
+     "M5k100_ce": 3,
+     "stack": 3
+    },
+    "top1_item": "I31641",
+    "top1_title": "Baby Delight Go with Me Venture Portable Chair | Indoor and Outdoor | Sun Canopy | 3 Child Growth Stages | Grey",
+    "top1_category": "Furniture",
+    "top1_same_store": true,
+    "top1_title_jaccard": 0.895
+   },
+   {
+    "query_id": "TR08566",
+    "gold_item": "I03949",
+    "gold_title": "Chefman Electric Glass Digital Tea Kettle with Free Infuser/Steeper, Built-in Precision Temperature Control Panel Base & Keep Warm Function, 1.7 Liter/1.8 Quart",
+    "gold_store": "Chefman",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 488,
+    "gold_seen_by_ce": 0.371,
+    "review_words": 438,
+    "rank": {
+     "first": 2,
+     "M4k100_ce": 2,
+     "M5k100_ce": 2,
+     "stack": 2
+    },
+    "top1_item": "I42495",
+    "top1_title": "Chefman Electric Glass Digital Tea Kettle with Free Tea Infuser, Built-in Precision Temperature Control Panel Base & Keep Warm Function, 1.7 Liter/1.8 Quart - RJ11-17-SPG",
+    "top1_category": "Kitchen & Dining",
+    "top1_same_store": true,
+    "top1_title_jaccard": 0.857
+   },
+   {
+    "query_id": "TR17104",
+    "gold_item": "I43700",
+    "gold_title": "Yocice Wall Mounted Shoes Rack 4pcs with Sticky Hanging Strips, Plastic Shoes Holder Storage Organizer,Door Shoe Hangers (White- SM02(4PCS))",
+    "gold_store": "Yocice",
+    "gold_category": "Storage & Organization",
+    "gold_words": 124,
+    "gold_seen_by_ce": 0.836,
+    "review_words": 666,
+    "rank": {
+     "first": 3,
+     "M4k100_ce": 2,
+     "M5k100_ce": 2,
+     "stack": 3
+    },
+    "top1_item": "I36329",
+    "top1_title": "Yocice Wall Mounted Shoes Rack 2Pack with Sticky Hanging Strips, Plastic Shoes Holder Storage Organizer,Door Shoe Hangers (SM03-White-2)",
+    "top1_category": null,
+    "top1_same_store": true,
+    "top1_title_jaccard": 0.773
+   }
+  ],
+  "item_cut": [
+   {
+    "query_id": "TR00023",
+    "gold_item": "I00218",
+    "gold_title": "CHULUX Electric Air Fryer 4.2qt, Oilless Cooker Oven with Recipe Book, Baking Tray Dishwasher Safe, Temperature Control & Adjustable Time, Auto Shut Off & Memory Feation, Healthy Fast Oil Free Cooking",
+    "gold_store": "CHULUX",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 663,
+    "gold_seen_by_ce": 0.371,
+    "review_words": 265,
+    "rank": {
+     "first": 69,
+     "M4k100_ce": 9,
+     "M5k100_ce": 31,
+     "stack": 30
+    },
+    "top1_item": "I14033",
+    "top1_title": "Frigidaire EAF180-WHITE, 1.8 Qt Air Fryer-Oil-Free Healthy Cooking-Digital Controls-Removable, Dishwasher-Safe Pan and Tray, 1.8qt, White",
+    "top1_category": "Kitchen & Dining",
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.214
+   },
+   {
+    "query_id": "TR00058",
+    "gold_item": "I16919",
+    "gold_title": "L-Shaped Bunk Beds for 4, Twin Over Twin Bunk Beds with Drawers, Solid Wood Triple Bunk Bed for Kids, Teens, Adults (Gray)",
+    "gold_store": "Bellemave",
+    "gold_category": "Furniture",
+    "gold_words": 500,
+    "gold_seen_by_ce": 0.371,
+    "review_words": 767,
+    "rank": {
+     "first": 2,
+     "M4k100_ce": 33,
+     "M5k100_ce": 36,
+     "stack": 19
+    },
+    "top1_item": "I47997",
+    "top1_title": "ACME Furniture Micah Bunk Bed with Trundle and 3 Drawers, Espresso, Twin over Twin",
+    "top1_category": "Furniture",
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.24
+   },
+   {
+    "query_id": "TR01208",
+    "gold_item": "I16632",
+    "gold_title": "Organic Cheesecloth - Best 100% All Natural Food Grade with Unbleached Cotton - Huge size - 46.8 Square Feet - 5.2 Square Yards",
+    "gold_store": "Snoosk",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 399,
+    "gold_seen_by_ce": 0.371,
+    "review_words": 436,
+    "rank": {
+     "first": 40,
+     "M4k100_ce": 19,
+     "M5k100_ce": 19,
+     "stack": 29
+    },
+    "top1_item": "I24216",
+    "top1_title": "Cheesecloth - Organic Unbleached Cotton Fabric - Grade 50 Ultra Fine Mesh. 45 Sq Feet (5 yards) of 100% Natural, Washable and Reusable Food Filter/Strainer",
+    "top1_category": null,
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.333
+   },
+   {
+    "query_id": "TR01799",
+    "gold_item": "I01267",
+    "gold_title": "Hexagon Jars Gold Lid (15pcs, 4.0 oz) Hexagon Glass Jars with Gold Plastisol Lined Lids for Jam Honey Jelly Wedding Favors Baby Shower Favors Baby Food DIY Magnetic Spice Jars Crafts Canning Jars",
+    "gold_store": "CROSS HOMES",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 609,
+    "gold_seen_by_ce": 0.371,
+    "review_words": 295,
+    "rank": {
+     "first": 29,
+     "M4k100_ce": 42,
+     "M5k100_ce": 65,
+     "stack": 53
+    },
+    "top1_item": "I29612",
+    "top1_title": "Encheng 4 oz Clear Hexagon Jars,Small Glass Jars With Lids(Black),Mason Jars For Herb,Foods,Jams,Liquid,Spice Jars Canning Jars For Storage 30 Pack …",
+    "top1_category": "Kitchen & Dining",
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.256
+   },
+   {
+    "query_id": "TR01843",
+    "gold_item": "I43543",
+    "gold_title": "6 Pack Reusable Shopping Grocery Bags Foldable, Washable Grocery Tote with Pouch, 35LB Weight Capacity, Heavy Duty Shopping Tote Bag, Eco-Friendly Purse Bag Fits in Pocket Waterproof & Lightweight",
+    "gold_store": "reroucky",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 456,
+    "gold_seen_by_ce": 0.371,
+    "review_words": 476,
+    "rank": {
+     "first": 14,
+     "M4k100_ce": 60,
+     "M5k100_ce": 57,
+     "stack": 30
+    },
+    "top1_item": "I32255",
+    "top1_title": "Eco Friendly Products Set of 12 PCS | Mesh bags with Tare Weight Tags | Foldable grocery bags and a bonus silicon handle | All the reusable grocery bags in this kit are made from recycled plastic",
+    "top1_category": null,
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.191
+   },
+   {
+    "query_id": "TR03078",
+    "gold_item": "I23874",
+    "gold_title": "Glass Spice Jars with Bamboo Lids Set of 12 - 5 oz Airtight Glass Jar Storage Containers Stackable Wood Lid - Shatterproof Glass Canisters for Kitchen Pantry Organization, Herbs, Candy, Dry Food",
+    "gold_store": "BENARIO",
+    "gold_category": "Kitchen & Dining",
+    "gold_words": 553,
+    "gold_seen_by_ce": 0.371,
+    "review_words": 424,
+    "rank": {
+     "first": 15,
+     "M4k100_ce": 49,
+     "M5k100_ce": 28,
+     "stack": 27
+    },
+    "top1_item": "I39261",
+    "top1_title": "Nevlers 24 Pack 4 Oz Glass Seasoning Jars with Labels | Airtight Spice Organizer Spices and Seasonings Sets - 24 Metal Covers,40 Spice Shakers Lids, a Funnel, 48 Blank Round Spice Labels & a Marker",
+    "top1_category": "Kitchen & Dining",
+    "top1_same_store": false,
+    "top1_title_jaccard": 0.143
+   }
+  ]
+ }
+}
