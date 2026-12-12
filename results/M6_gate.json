@@ -1,0 +1,313 @@
+{
+ "exp_id": "M6_gate",
+ "time_utc": "2026-12-12T09:35:55+00:00",
+ "git": {
+  "commit": "8b811217041f8aa9aba955e3c678f6c258d7f475",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "cross_encoders": {
+   "with": [
+    "M4k100_ce",
+    "M5k100_ce",
+    "M6_ce"
+   ],
+   "without": [
+    "M4k100_ce",
+    "M5k100_ce"
+   ],
+   "alone": [
+    "M6_ce"
+   ]
+  },
+  "weights": {
+   "with": {
+    "w": [
+     0.9744,
+     0.2205,
+     0.2819,
+     0.3136
+    ],
+    "w_folds": [
+     [
+      0.904,
+      0.2076,
+      0.3221,
+      0.2868
+     ],
+     [
+      1.0476,
+      0.2328,
+      0.2397,
+      0.3438
+     ]
+    ]
+   },
+   "without": {
+    "w": [
+     1.0255,
+     0.2692,
+     0.485
+    ],
+    "w_folds": [
+     [
+      0.9501,
+      0.2484,
+      0.5138
+     ],
+     [
+      1.1037,
+      0.2912,
+      0.4549
+     ]
+    ]
+   },
+   "alone": {
+    "w": [
+     1.2657,
+     0.7284
+    ],
+    "w_folds": [
+     [
+      1.2169,
+      0.7153
+     ],
+     [
+      1.317,
+      0.7429
+     ]
+    ]
+   }
+  },
+  "val_first_stage": "C1_B3_alpha0.2"
+ },
+ "metrics": {
+  "gate": {
+   "rule": "the last cross-encoder of --ce is scored on test only if adding it to the stack raises the 2-fold val R@10 (same folds) by at least 0.005; fixed before the M5 run",
+   "gate_min": 0.005,
+   "gain": 0.0075,
+   "pass": true,
+   "val_ltr_2fold_recall@10": {
+    "with": 0.7265,
+    "without": 0.719,
+    "alone": 0.721
+   }
+  },
+  "val": {
+   "with": {
+    "candidates": "C1_B3_alpha0.2 top-100",
+    "n_queries": 2000,
+    "first_stage": {
+     "recall@1": 0.3005,
+     "recall@10": 0.6405,
+     "recall@30": 0.785,
+     "mrr@10": 0.3966,
+     "n": 2000
+    },
+    "cross_encoder:M4k100_ce": {
+     "recall@1": 0.364,
+     "recall@10": 0.683,
+     "recall@30": 0.82,
+     "mrr@10": 0.4569,
+     "n": 2000
+    },
+    "cross_encoder:M5k100_ce": {
+     "recall@1": 0.362,
+     "recall@10": 0.6925,
+     "recall@30": 0.8245,
+     "mrr@10": 0.4625,
+     "n": 2000
+    },
+    "cross_encoder:M6_ce": {
+     "recall@1": 0.3535,
+     "recall@10": 0.6815,
+     "recall@30": 0.817,
+     "mrr@10": 0.4538,
+     "n": 2000
+    },
+    "ltr_2fold": {
+     "recall@1": 0.4075,
+     "recall@10": 0.7265,
+     "recall@30": 0.8405,
+     "mrr@10": 0.5021,
+     "n": 2000
+    },
+    "top10_by_first_stage_rank": {
+     "1-1": {
+      "n": 601,
+      "first_stage": 1.0,
+      "cross_encoder:M4k100_ce": 0.9601,
+      "cross_encoder:M5k100_ce": 0.9567,
+      "cross_encoder:M6_ce": 0.9401,
+      "ltr_2fold": 0.9967
+     },
+     "2-10": {
+      "n": 680,
+      "first_stage": 1.0,
+      "cross_encoder:M4k100_ce": 0.8118,
+      "cross_encoder:M5k100_ce": 0.825,
+      "cross_encoder:M6_ce": 0.8074,
+      "ltr_2fold": 0.9147
+     },
+     "11-20": {
+      "n": 194,
+      "first_stage": 0.0,
+      "cross_encoder:M4k100_ce": 0.5515,
+      "cross_encoder:M5k100_ce": 0.5619,
+      "cross_encoder:M6_ce": 0.5825,
+      "ltr_2fold": 0.6134
+     },
+     "21-50": {
+      "n": 211,
+      "first_stage": 0.0,
+      "cross_encoder:M4k100_ce": 0.4171,
+      "cross_encoder:M5k100_ce": 0.4739,
+      "cross_encoder:M6_ce": 0.4455,
+      "ltr_2fold": 0.3981
+     },
+     "51-100": {
+      "n": 110,
+      "first_stage": 0.0,
+      "cross_encoder:M4k100_ce": 0.3818,
+      "cross_encoder:M5k100_ce": 0.3636,
+      "cross_encoder:M6_ce": 0.3818,
+      "ltr_2fold": 0.2636
+     }
+    }
+   },
+   "without": {
+    "candidates": "C1_B3_alpha0.2 top-100",
+    "n_queries": 2000,
+    "first_stage": {
+     "recall@1": 0.3005,
+     "recall@10": 0.6405,
+     "recall@30": 0.785,
+     "mrr@10": 0.3966,
+     "n": 2000
+    },
+    "cross_encoder:M4k100_ce": {
+     "recall@1": 0.364,
+     "recall@10": 0.683,
+     "recall@30": 0.82,
+     "mrr@10": 0.4569,
+     "n": 2000
+    },
+    "cross_encoder:M5k100_ce": {
+     "recall@1": 0.362,
+     "recall@10": 0.6925,
+     "recall@30": 0.8245,
+     "mrr@10": 0.4625,
+     "n": 2000
+    },
+    "ltr_2fold": {
+     "recall@1": 0.4055,
+     "recall@10": 0.719,
+     "recall@30": 0.8425,
+     "mrr@10": 0.4988,
+     "n": 2000
+    },
+    "top10_by_first_stage_rank": {
+     "1-1": {
+      "n": 601,
+      "first_stage": 1.0,
+      "cross_encoder:M4k100_ce": 0.9601,
+      "cross_encoder:M5k100_ce": 0.9567,
+      "ltr_2fold": 0.995
+     },
+     "2-10": {
+      "n": 680,
+      "first_stage": 1.0,
+      "cross_encoder:M4k100_ce": 0.8118,
+      "cross_encoder:M5k100_ce": 0.825,
+      "ltr_2fold": 0.9118
+     },
+     "11-20": {
+      "n": 194,
+      "first_stage": 0.0,
+      "cross_encoder:M4k100_ce": 0.5515,
+      "cross_encoder:M5k100_ce": 0.5619,
+      "ltr_2fold": 0.5979
+     },
+     "21-50": {
+      "n": 211,
+      "first_stage": 0.0,
+      "cross_encoder:M4k100_ce": 0.4171,
+      "cross_encoder:M5k100_ce": 0.4739,
+      "ltr_2fold": 0.3791
+     },
+     "51-100": {
+      "n": 110,
+      "first_stage": 0.0,
+      "cross_encoder:M4k100_ce": 0.3818,
+      "cross_encoder:M5k100_ce": 0.3636,
+      "ltr_2fold": 0.2182
+     }
+    }
+   },
+   "alone": {
+    "candidates": "C1_B3_alpha0.2 top-100",
+    "n_queries": 2000,
+    "first_stage": {
+     "recall@1": 0.3005,
+     "recall@10": 0.6405,
+     "recall@30": 0.785,
+     "mrr@10": 0.3966,
+     "n": 2000
+    },
+    "cross_encoder": {
+     "recall@1": 0.3535,
+     "recall@10": 0.6815,
+     "recall@30": 0.817,
+     "mrr@10": 0.4538,
+     "n": 2000
+    },
+    "ltr_2fold": {
+     "recall@1": 0.3905,
+     "recall@10": 0.721,
+     "recall@30": 0.831,
+     "mrr@10": 0.4901,
+     "n": 2000
+    },
+    "top10_by_first_stage_rank": {
+     "1-1": {
+      "n": 601,
+      "first_stage": 1.0,
+      "cross_encoder": 0.9401,
+      "ltr_2fold": 0.9917
+     },
+     "2-10": {
+      "n": 680,
+      "first_stage": 1.0,
+      "cross_encoder": 0.8074,
+      "ltr_2fold": 0.9132
+     },
+     "11-20": {
+      "n": 194,
+      "first_stage": 0.0,
+      "cross_encoder": 0.5825,
+      "ltr_2fold": 0.6289
+     },
+     "21-50": {
+      "n": 211,
+      "first_stage": 0.0,
+      "cross_encoder": 0.4455,
+      "ltr_2fold": 0.3839
+     },
+     "51-100": {
+      "n": 110,
+      "first_stage": 0.0,
+      "cross_encoder": 0.3818,
+      "ltr_2fold": 0.2
+     }
+    }
+   }
+  }
+ },
+ "runtime_sec": 9.3
+}
