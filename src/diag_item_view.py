@@ -1,4 +1,4 @@
-"""Val check of the M6 hypothesis (note 33): does showing the cross-encoder more of the item text help?
+"""Val check of the M6 hypothesis (note 32a): does showing the cross-encoder more of the item text help?
 
 Compares M5 (review budget 320) and M6 (224) on the 2,000 val queries whose gold is in the top-100, grouped by the
 share of the gold item text each budget lets the cross-encoder see and by review length, and reports what adding M6

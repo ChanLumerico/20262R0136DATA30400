@@ -1,0 +1,59 @@
+{
+ "exp_id": "QE0_pilot",
+ "time_utc": "2026-12-12T19:16:02+00:00",
+ "git": {
+  "commit": null,
+  "dirty": null
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "model": "Qwen/Qwen3-Embedding-0.6B",
+  "task": "Given five customer reviews of one product, find the product listing that the reviews were written about",
+  "query_budget": 400,
+  "doc_budget": 320,
+  "dtype": "torch.float16",
+  "device": "mps"
+ },
+ "metrics": {
+  "n_queries": 2000,
+  "gold_in_list": 0.898,
+  "first_stage": 0.6405,
+  "M4k100_ce_alone": 0.683,
+  "M5k100_ce_alone": 0.6925,
+  "QE0_alone": 0.5385,
+  "stack_without": 0.719,
+  "stack_with": 0.7185,
+  "fold_weights_with": [
+   [
+    0.8174,
+    0.2431,
+    0.4892,
+    5.1715
+   ],
+   [
+    0.8396,
+    0.2765,
+    0.4203,
+    9.9302
+   ]
+  ],
+  "discordant": {
+   "only_with": 32,
+   "only_without": 33,
+   "p_two_sided": 1.0
+  },
+  "gain": -0.0005,
+  "passes_gate_min": false,
+  "timing": {
+   "queries": 2000,
+   "query_sec": 175.9,
+   "items": 44365,
+   "item_sec": 2632.6
+  }
+ }
+}

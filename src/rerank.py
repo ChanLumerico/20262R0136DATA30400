@@ -1,4 +1,4 @@
-"""Cross-encoder re-ranker (experiments M2, M4, M4k100, M5).
+"""Cross-encoder re-ranker (experiments M2, M4, M4k100, M5, M6, Q1).
 
 The bi-encoder (B3) encodes the 5 reviews and an item separately and compares two vectors. A cross-encoder reads both
 in one sequence, [CLS] reviews [SEP] item [SEP], so every review token can attend to every item token (monoBERT,
@@ -10,7 +10,9 @@ entirely (34.6% of the test queries exceed 512 word pieces; note 16). The item t
 description) fills the rest of --max-len.
 Training: softmax cross-entropy over 1 gold + (--group - 1) negatives per query (localized contrastive estimation,
 Gao et al. 2021). Negatives are re-sampled every epoch from the union of the B3 and BM25 top-50 of the query (gold
-removed). Model: BertForSequenceClassification with one output logit.
+removed). Model: BertForSequenceClassification with one output logit, or (Q1) Qwen3-Reranker, a decoder LLM whose
+logit is logit(yes) - logit(no) of the next token after its yes/no relevance prompt (QwenCE, QwenPieces); the same
+loss, sampling, epoch rule and scoring code apply to both.
 
 Stages:
   negatives  B3 and BM25 top-50 of every train-split query -> cache/M2_negatives.npz (outputs/smoke/ for --limit)
@@ -39,16 +41,22 @@ Usage (the AWS notebook runs these):
   python -m src.rerank extend --exp-id M4_ce --out-id M4k100_ce --depth 100
   python -m src.rerank run --exp-id M5_ce --init google-bert/bert-large-uncased --epochs 2 --epoch-select val --val-depth 100 --no-test --micro-queries 1
   python -m src.rerank extend --exp-id M5_ce --out-id M5k100_ce --depth 100   (only if the gate in src.stack passes)
+  python -m src.rerank run --exp-id Q1_ce --init Qwen/Qwen3-Reranker-0.6B --max-len 768 --query-budget 384 --lr 1e-5 --epochs 2 \
+      --epoch-select val --val-depth 100 --no-test --micro-queries 2 --score-batch-size 64 --compile on --amp-dtype fp16 --score-half on
+                                                                                               (Q1 on CUDA, see QwenCE)
 Smoke test (tiny random model, no download; a tiny dense experiment provides the "B3" negatives):
   python -m src.dense --model tiny-random --mode train --limit 64 --epochs 1 --batch-size 16 --exp-id smoke_m2_dense
   python -m src.rerank negatives --dense-exp smoke_m2_dense --limit 64
   python -m src.rerank run --exp-id smoke_m2 --init tiny-random --limit 64 --max-len 128 --query-budget 64
 """
 import argparse
+import copy
 import json
 import math
 import platform
 import time
+from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import torch
@@ -56,7 +64,7 @@ import torch.nn.functional as F
 
 from src.ckpt import CKPT_DIR
 from src.common import CACHE_DIR, RESULTS_DIR, ROOT, SMOKE_DIR, SUBMISSION_DIR, TOP_K, load_all, load_split, save_result, set_seed, write_submission
-from src.dense import TINY, autocast, build_tiny, doc_text, get_device, make_scaler, review_texts
+from src.dense import TINY, amp_dtype, autocast, build_tiny, doc_text, get_device, make_scaler, review_texts
 from src.metrics import gold_ranks, summarize
 
 VAL_CANDS = "C1_B3_alpha0.2_val"
@@ -64,6 +72,10 @@ TEST_CANDS = "T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn"
 NEG_DEPTH = 50
 PILOT_IDS = ("M2p_bert", "M2p_b3")
 PILOT_TIE = 0.01
+QWEN_TASK = "Given five customer reviews of one product, find the product listing that the reviews were written about"
+QWEN_PREFIX = ("<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct "
+               "provided. Note that the answer can only be \"yes\" or \"no\".<|im_end|>\n<|im_start|>user\n")
+QWEN_SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
 EPOCH_RULE = ("after every epoch, score the val candidates; keep the epoch with the highest val R@10 of the 2-fold LTR stack "
               "(first-stage score + cross-encoder logit, src.stack.cross_fit); on ties the earlier epoch")
 
@@ -135,6 +147,81 @@ class Pieces:
                 "attention_mask": torch.from_numpy(am).to(device)}
 
 
+class QwenPieces(Pieces):
+    """The same review and item token ids, laid out in the Qwen3-Reranker prompt (model card format):
+    system + "<Instruct>: task <Query>: reviews <Document>: item" + assistant header. Rows are left-padded so that the
+    last position of every row is the prompt's final token, whose next-token logits give the score."""
+
+    def __init__(self, tok, max_len: int, query_budget: int):
+        self.tok, self.max_len, self.query_budget, self.pad = tok, max_len, query_budget, tok.pad_token_id
+
+        def ids(s):
+            return np.asarray(tok(s, add_special_tokens=False)["input_ids"], np.int32)
+        self.head, self.mid, self.tail = ids(QWEN_PREFIX + f"<Instruct>: {QWEN_TASK}\n<Query>: "), ids("\n<Document>: "), ids(QWEN_SUFFIX)
+        self.bar = int(ids("\n")[0])  # review separator
+        self.extra = len(self.head) + len(self.mid) + len(self.tail)
+        self.Q, self.D = {}, {}
+
+    def add_items(self, catalog: list, items):
+        new = sorted(set(int(i) for i in items) - set(self.D))
+        for i, ids in zip(new, self.encode([doc_text(catalog[i]) for i in new], self.max_len - self.extra)):
+            self.D[i] = ids
+
+    def length(self, qid, item) -> int:
+        return min(self.max_len, len(self.Q[qid]) + len(self.D[item]) + self.extra)
+
+    def batch(self, pairs: list, device) -> dict:
+        seqs = []
+        for qid, item in pairs:
+            q = self.Q[qid]
+            seqs.append(np.concatenate((self.head, q, self.mid, self.D[item][:self.max_len - self.extra - len(q)], self.tail)))
+        L = max(len(s) for s in seqs)
+        ids = np.full((len(seqs), L), self.pad, np.int64)
+        am = np.zeros_like(ids)
+        for r, s in enumerate(seqs):
+            ids[r, L - len(s):], am[r, L - len(s):] = s, 1
+        return {"input_ids": torch.from_numpy(ids).to(device), "attention_mask": torch.from_numpy(am).to(device)}
+
+
+class QwenCE(torch.nn.Module):
+    """Qwen3-Reranker used as a cross-encoder with one logit: logit(yes) - logit(no) of the next token (the log-odds
+    behind the model card's relevance probability). Only the two output-embedding rows of "yes" and "no" are applied
+    to the last hidden state, so the full vocabulary projection is never formed. That step runs in float32 even under
+    autocast or with bfloat16 weights, as one dot product with (row_yes - row_no): rounding the two large logits to
+    bfloat16 before the subtraction moved the score by up to 0.19 between batches (CUDA smoke test)."""
+
+    def __init__(self, lm, tok):
+        super().__init__()
+        self.lm = lm
+        self.lm.config.use_cache = False
+        yes_no = [tok.convert_tokens_to_ids("yes"), tok.convert_tokens_to_ids("no")]
+        self.register_buffer("yes_no", torch.tensor(yes_no, dtype=torch.long), persistent=False)
+
+    def forward(self, input_ids, attention_mask):
+        h = self.lm.model(input_ids=input_ids, attention_mask=attention_mask, use_cache=False).last_hidden_state[:, -1]
+        w = self.lm.lm_head.weight[self.yes_no].float()
+        with torch.autocast(h.device.type, enabled=False):
+            s = h.float() @ (w[0] - w[1])
+        return SimpleNamespace(logits=s.unsqueeze(1))
+
+    def gradient_checkpointing_enable(self):
+        self.lm.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+
+    def save_pretrained(self, path):
+        self.lm.save_pretrained(path)
+
+
+def is_qwen(init: str) -> bool:
+    if "qwen" in init.lower():
+        return True
+    cfg = Path(str(ROOT / init) if (ROOT / init).exists() else init) / "config.json"
+    return cfg.exists() and json.loads(cfg.read_text()).get("model_type", "").startswith("qwen")
+
+
+def make_pieces(init: str, tok, max_len: int, query_budget: int) -> Pieces:
+    return (QwenPieces if init != TINY and is_qwen(init) else Pieces)(tok, max_len, query_budget)
+
+
 def load_model(init: str, tiny_texts: list):
     from transformers import AutoModelForSequenceClassification, AutoTokenizer, BertForSequenceClassification
     if init == TINY:
@@ -143,21 +230,46 @@ def load_model(init: str, tiny_texts: list):
         cfg.num_labels = 1
         return tok, BertForSequenceClassification(cfg)
     path = str(ROOT / init) if (ROOT / init).exists() else init
+    if is_qwen(init):
+        from transformers import AutoModelForCausalLM
+        tok = AutoTokenizer.from_pretrained(path, padding_side="left")
+        return tok, QwenCE(AutoModelForCausalLM.from_pretrained(path, dtype=torch.float32), tok)
     return AutoTokenizer.from_pretrained(path), AutoModelForSequenceClassification.from_pretrained(path, num_labels=1)
 
 
 # ----------------------------------------------------------------------------- training and scoring
+def compiled(model, args):
+    """--compile on: torch.compile (fuses the element-wise ops; about 1.6x faster training and 1.8x faster scoring for
+    Qwen3-Reranker-0.6B on an A40). The weights stay in `model`, so saving and state_dict() are unchanged."""
+    if getattr(args, "compile", None) != "on":
+        return model
+    import torch._dynamo
+    cfg = torch._dynamo.config
+    name = "recompile_limit" if hasattr(cfg, "recompile_limit") else "cache_size_limit"
+    setattr(cfg, name, max(getattr(cfg, name), 64))  # sequence length and batch size vary between batches
+    return torch.compile(model)
+
+
+def half_dtype(args):
+    """--amp-dtype: the autocast dtype; None = the default of src.dense.amp_dtype (bfloat16 on CUDA). Qwen3-Reranker
+    needs float16 on CUDA: with bfloat16 its scores correlate only 0.956 with float32 (top-10 overlap 0.78 on 1,000
+    val pairs), with float16 0.99999 (CUDA check, 2026-12-13); the model card also runs it in float16."""
+    return {"fp16": torch.float16, "bf16": torch.bfloat16}.get(getattr(args, "amp_dtype", None))
+
+
 def train_ce(model, P: Pieces, qids: list, gold: np.ndarray, pools: list, args, device, amp, on_epoch_end=None) -> list:
     model.to(device)
     if args.grad_ckpt == "on":
         model.gradient_checkpointing_enable()
+    fwd = compiled(model, args)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     n, G = len(qids), args.group
     steps_per_epoch = math.ceil(n / args.queries_per_step)
     total = steps_per_epoch * args.epochs
     warm = int(args.warmup * total)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: (s + 1) / max(1, warm) if s < warm else max(0.0, (total - s) / max(1, total - warm)))
-    scaler = make_scaler(device, amp)
+    hd = half_dtype(args)
+    scaler = make_scaler(device, amp, hd)
     history = []
     for epoch in range(1, args.epochs + 1):
         model.train()
@@ -175,8 +287,8 @@ def train_ce(model, P: Pieces, qids: list, gold: np.ndarray, pools: list, args, 
                     pool = pools[j]
                     neg = rng.choice(pool, size=G - 1, replace=len(pool) < G - 1)
                     pairs += [(qids[j], int(gold[j]))] + [(qids[j], int(d)) for d in neg]
-                with autocast(device, amp):
-                    logits = model(**P.batch(pairs, device)).logits.view(len(qs), G).float()
+                with autocast(device, amp, hd):
+                    logits = fwd(**P.batch(pairs, device)).logits.view(len(qs), G).float()
                 loss = F.cross_entropy(logits, torch.zeros(len(qs), dtype=torch.long, device=device)) * len(qs) / len(block)
                 scaler.scale(loss).backward()
                 step_loss += loss.item()
@@ -201,18 +313,28 @@ def train_ce(model, P: Pieces, qids: list, gold: np.ndarray, pools: list, args, 
 
 @torch.no_grad()
 def score(model, P: Pieces, pairs: list, args, device, amp, label: str):
+    """Logit of every (query, item) pair, longest pairs first. --score-half on (CUDA with AMP only): a copy of the
+    weights in the autocast dtype instead of autocast over float32 weights (1.2x faster for Qwen3-Reranker-0.6B on
+    an A40)."""
     model.to(device)
     model.eval()
+    net, hd = model, half_dtype(args)
+    if getattr(args, "score_half", None) == "on" and device.type == "cuda" and amp:
+        net, amp = copy.deepcopy(model).to(hd or amp_dtype(device)), False
+    net = compiled(net, args)
     order = np.argsort([-P.length(q, d) for q, d in pairs], kind="stable")
     out = np.empty(len(pairs), np.float32)
     t, bs = time.time(), args.score_batch_size
     for b, s in enumerate(range(0, len(pairs), bs)):
         idx = order[s:s + bs]
-        with autocast(device, amp):
-            out[idx] = model(**P.batch([pairs[i] for i in idx], device)).logits.view(-1).float().cpu().numpy()
+        with autocast(device, amp, hd):
+            out[idx] = net(**P.batch([pairs[i] for i in idx], device)).logits.view(-1).float().cpu().numpy()
         if b % 200 == 0:
             el = time.time() - t
             print(f"  [{label}] {s + len(idx):,}/{len(pairs):,} pairs ({el:.0f}s, {(s + len(idx)) / max(el, 1e-9):.0f} pairs/s)", flush=True)
+    del net
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
     sec = time.time() - t
     return out, {"pairs": len(pairs), "sec": round(sec, 1), "pairs_per_sec": round(len(pairs) / max(sec, 1e-9), 1)}
 
@@ -293,6 +415,7 @@ def stage_pick(args):
 
 def stage_run(args):
     smoke, t0 = args.limit is not None, time.time()
+    args.compile, args.score_half, args.amp_dtype = args.compile or "off", args.score_half or "off", args.amp_dtype or "auto"
     out_dir = SMOKE_DIR if smoke else RESULTS_DIR
     init = args.init
     if init == "auto":
@@ -303,7 +426,7 @@ def stage_run(args):
     device = get_device(args.device)
     amp = args.amp == "on" or (args.amp == "auto" and device.type == "cuda")
     tok, model = load_model(init, [c.get("title") or "" for c in catalog])
-    P = Pieces(tok, args.max_len, args.query_budget)
+    P = make_pieces(init, tok, args.max_len, args.query_budget)
     env = {"device": str(device), "amp": amp, "torch": torch.__version__, "python": platform.python_version(),
            "gpu": torch.cuda.get_device_name(0) if device.type == "cuda" else None}
 
@@ -424,6 +547,9 @@ def stage_extend(args):
     out_dir = SMOKE_DIR if smoke else RESULTS_DIR
     src_id, out_id = args.exp_id, args.out_id
     rc = find_result(src_id, smoke)["config"]
+    # the weight check below compares logits, so scoring runs as in the run unless overridden
+    args.compile = args.compile or rc.get("compile", "off")
+    args.score_half, args.amp_dtype = args.score_half or rc.get("score_half", "off"), args.amp_dtype or rc.get("amp_dtype", "auto")
     ckpt = CKPT_DIR / src_id / "final"
     if not ckpt.exists():
         raise SystemExit(f"{ckpt} not found: the weights of {src_id} are needed (they are written by `run` and are not in git)")
@@ -441,7 +567,7 @@ def stage_extend(args):
         model.load_state_dict(torch.load(ckpt / "tiny_model.pt", map_location="cpu"))
     else:
         tok, model = load_model(str(ckpt), [])
-    P = Pieces(tok, rc["max_len"], rc["query_budget"])
+    P = make_pieces(rc["init"], tok, rc["max_len"], rc["query_budget"])
     env = {"device": str(device), "amp": amp, "torch": torch.__version__, "python": platform.python_version(),
            "gpu": torch.cuda.get_device_name(0) if device.type == "cuda" else None}
 
@@ -507,7 +633,8 @@ def stage_extend(args):
           f"stack {val.get('stack_2fold', {}).get('recall@10', float('nan')):.4f}", flush=True)
     config = {"source_exp": src_id, "weights": str(ckpt.relative_to(ROOT)), "selected_epoch": find_result(src_id, smoke).get("selected_epoch"),
               "stored_depth": D0["val"] if D0["val"] == D0["test"] else D0, "depth": args.depth, "max_len": rc["max_len"], "query_budget": rc["query_budget"],
-              "val_candidates": VAL_CANDS, "test_candidates": TEST_CANDS, "score_batch_size": args.score_batch_size}
+              "val_candidates": VAL_CANDS, "test_candidates": TEST_CANDS, "score_batch_size": args.score_batch_size,
+              "compile": args.compile, "score_half": args.score_half, "amp_dtype": args.amp_dtype}
     if device.type == "cuda":
         env["gpu_peak_mem_gib"] = round(torch.cuda.max_memory_allocated() / 2**30, 2)
     save_result(out_id, config, {"val": val, "check": check}, smoke=smoke, env=env, timing=timing, runtime_sec=round(time.time() - t0, 1))
@@ -545,6 +672,9 @@ def main():
     ap.add_argument("--limit", type=int, default=None, help="smoke test: first N train-split/val/test queries; outputs to outputs/smoke")
     ap.add_argument("--device", default=None)
     ap.add_argument("--amp", choices=("auto", "on", "off"), default="auto", help="auto: on for CUDA")
+    ap.add_argument("--compile", choices=("on", "off"), default=None, help="torch.compile for training and scoring (default off; extend: as in the run)")
+    ap.add_argument("--score-half", choices=("on", "off"), default=None, help="CUDA with AMP: score with a copy of the weights in the autocast dtype (default off; extend: as in the run)")
+    ap.add_argument("--amp-dtype", choices=("auto", "fp16", "bf16"), default=None, help="autocast dtype; auto: bf16 on CUDA if supported (default auto; extend: as in the run)")
     args = ap.parse_args()
     if args.stage == "extend" and not args.out_id:
         ap.error("extend needs --out-id")

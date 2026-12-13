@@ -11,6 +11,10 @@ from pathlib import Path
 
 import numpy as np
 
+# No compute kernels fetched from the Hugging Face Hub (transformers 5 swaps them into models by default on CUDA):
+# the same PyTorch ops run on CUDA, MPS and CPU, and a run needs no network once the weights are cached.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = Path(os.environ.get("DATA_DIR", ROOT / "data" / "project_release"))
 # RESULTS_DIR, SUBMISSION_DIR and CACHE_DIR can be redirected (scripts/run.sh writes a reproduction under outputs/repro)

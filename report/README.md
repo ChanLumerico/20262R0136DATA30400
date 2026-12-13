@@ -43,13 +43,18 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 30 | `M4k100_test_C2_ce_ltr.csv` | #29에서 T1을 뺀 stack만 (ablation). 기대 약 0.768 | 0.706♯ | **0.76674** | [29](subs/29_M4k100_depth100.md) |
 | 31 | `M5_test_C2_ce_ltr_csls_sinkhorn.csv` | #29의 stack에 bert-large cross-encoder(M5, 2 epoch)의 점수를 세 번째 feature로 더하고 그 위에 T1 (main). Test 채점은 실행 전에 정한 val 기준(+0.005)을 넘어서 진행. 기대 약 0.784 | 0.719 / 0.7165♯ | **0.78648** (best) | [31](subs/31_M5_bert_large.md) |
 | 32 | `M5_test_C2_ce_ltr.csv` | #31에서 T1을 뺀 stack만 (ablation). 기대 약 0.779 | 0.719♯ | **0.77691** | [31](subs/31_M5_bert_large.md) |
+| 35 | `R1_test_route_ltr_csls_sinkhorn.csv` | #31의 후보와 cross-encoder는 그대로 두고, stack에 train review 경로(학습한 구간 선형 항)와 **리뷰 시각**·평점 차이 feature를 더함. 학습은 정답에 리뷰가 없는/있는 val scenario를 반씩 섞어서, 그 위에 T1 (main). 기대 약 0.820 | 0.7592※ | pending | [35](subs/35_R1_route_stack.md) |
+| 36 | `R1_test_route_ltr.csv` | #35에서 T1을 뺀 stack만 (ablation). 기대 약 0.810 | 0.7592※ | pending | [35](subs/35_R1_route_stack.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
 ‡ V1과 V2\*의 평균. V2\*는 dense와 BM25에는 review 5개를, review 경로에만 review 0–2번을 쓴다. 노트 09 참조.
 ¶ C1 val(2,000 query)에서의 변화량. Test 규모(19,858 query)의 효과는 val로 잴 수 없어서 BM25 testbed(train query 20,000개)로 쟀다. 노트 21 참조.
 ♯ Stack 가중치를 val의 한쪽 절반으로 학습하고 다른 절반에서 잰 값(2-fold). 1단계는 C1이다(review route는 val에서 검증할 수 없음). "/" 뒤의 값(0.696, 0.707, 0.7145, 0.7165)은 val pool 2,000에서 T1까지 적용한 값. 노트 24, 26, 29, 31 참조.
+※ V1(정답에 train review 없음)과 V2\*(정답에 리뷰 3–4번이 있음, 쿼리 쪽 리뷰 feature는 0–2번만)의 2-fold R@10 평균(0.7225 / 0.7960). 같은 기준에서 #31 stack은 0.7193이다. 노트 35 참조.
 § B3all은 val 상품을 학습에 썼으므로 validation이 불가능하다. Hyperparameter는 B3로 검증한 값을 그대로 쓴다.
+
+제출 없는 실험: [32a](subs/32a_M6_item_view.md) M6(상품 텍스트를 더 보는 bert-large; val gate는 통과했지만 test 채점 중 AWS 예산 소진), [33](subs/33_Q1_qwen_reranker.md) zero-shot Qwen3-Reranker / Qwen3-Embedding pilot(둘 다 stack 이득 없음).
 
 ## Figures
 

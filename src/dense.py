@@ -62,12 +62,12 @@ def amp_dtype(device: torch.device):
     return torch.float16 if device.type == "mps" else torch.bfloat16
 
 
-def autocast(device: torch.device, enabled: bool):
-    return torch.autocast(device.type, dtype=amp_dtype(device)) if enabled else contextlib.nullcontext()
+def autocast(device: torch.device, enabled: bool, dtype=None):
+    return torch.autocast(device.type, dtype=dtype or amp_dtype(device)) if enabled else contextlib.nullcontext()
 
 
-def make_scaler(device: torch.device, enabled: bool):
-    use = enabled and device.type == "cuda" and amp_dtype(device) == torch.float16
+def make_scaler(device: torch.device, enabled: bool, dtype=None):
+    use = enabled and device.type == "cuda" and (dtype or amp_dtype(device)) == torch.float16
     try:
         return torch.amp.GradScaler("cuda", enabled=use)
     except (AttributeError, TypeError):
