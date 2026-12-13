@@ -78,7 +78,7 @@ Checks run along the way (`src/repro.py`): the data checksums, the validation sp
 | `src/qwen_pilot.py` | Q pilots (note 33): zero-shot Qwen3-Reranker-0.6B and Qwen3-Embedding-0.6B scores as extra stack features on val |
 | `scripts/prep_negatives_mps.sh` | Q1 hard negatives on an Apple-silicon GPU: B3 recipe retrained (B3s), then B3s + BM25 negatives |
 | `scripts/run_q1_pod.sh` | Q1 on a rented CUDA GPU: Qwen3-Reranker-0.6B fine-tuned with the M4/M5 recipe, the val gate, and the test top-100 only if it passes |
-| `src/route_stack.py` | Experiment R1 (note 35): route-aware stack: the train-review route as learned features, review-time and rating gaps, dense review route; fitted on the mixture of the two val scenarios (gold without / with train reviews), then T1 (runs locally on CPU) |
+| `src/route_stack.py` | Experiment R1 (note 35): route-aware stack: the train-review route as learned features, review-time and rating gaps, dense review route, and (`--features ...,r2r`) the R2 review-to-review logits; fitted on the mixture of the two val scenarios (gold without / with train reviews), then T1; saves the cross-fitted val scores for error analysis (runs locally on CPU) |
 | `src/r2r.py` | Experiment R2: review-to-review cross-encoder trained on random splits of each train product's reviews; scores the candidates that carry train reviews (val V1/V2*, test) |
 | `scripts/run_r2_mps.sh` | R2 on an Apple-silicon GPU (MPS) with a memory cap that keeps it out of swap |
 | `src/diag_item_view.py` | M6 check (note 32a): M5 vs. M6 on val by the share of the gold item text seen and by review length, and what M6 adds to the stack (aggregates only) |

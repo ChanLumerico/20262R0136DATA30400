@@ -41,10 +41,10 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 28 | `M4_ce.csv` | M4 cross-encoder 점수만으로 #21의 top-50을 정렬 (ablation, #23과 비교). 기대 약 0.728 | 0.681 | **0.73250** | [26](subs/26_M4_three_epochs.md) |
 | 29 | `M4k100_test_C2_ce_ltr_csls_sinkhorn.csv` | #26과 같은 M4 weights로 후보 51–100위를 더 채점해 stack과 T1이 후보 100개를 봄 (main, 학습 없음). 기대 약 0.777 | 0.706 / 0.7145♯ | **0.77681** | [29](subs/29_M4k100_depth100.md) |
 | 30 | `M4k100_test_C2_ce_ltr.csv` | #29에서 T1을 뺀 stack만 (ablation). 기대 약 0.768 | 0.706♯ | **0.76674** | [29](subs/29_M4k100_depth100.md) |
-| 31 | `M5_test_C2_ce_ltr_csls_sinkhorn.csv` | #29의 stack에 bert-large cross-encoder(M5, 2 epoch)의 점수를 세 번째 feature로 더하고 그 위에 T1 (main). Test 채점은 실행 전에 정한 val 기준(+0.005)을 넘어서 진행. 기대 약 0.784 | 0.719 / 0.7165♯ | **0.78648** (best) | [31](subs/31_M5_bert_large.md) |
+| 31 | `M5_test_C2_ce_ltr_csls_sinkhorn.csv` | #29의 stack에 bert-large cross-encoder(M5, 2 epoch)의 점수를 세 번째 feature로 더하고 그 위에 T1 (main). Test 채점은 실행 전에 정한 val 기준(+0.005)을 넘어서 진행. 기대 약 0.784 | 0.719 / 0.7165♯ | **0.78648** | [31](subs/31_M5_bert_large.md) |
 | 32 | `M5_test_C2_ce_ltr.csv` | #31에서 T1을 뺀 stack만 (ablation). 기대 약 0.779 | 0.719♯ | **0.77691** | [31](subs/31_M5_bert_large.md) |
-| 35 | `R1_test_route_ltr_csls_sinkhorn.csv` | #31의 후보와 cross-encoder는 그대로 두고, stack에 train review 경로(학습한 구간 선형 항)와 **리뷰 시각**·평점 차이 feature를 더함. 학습은 정답에 리뷰가 없는/있는 val scenario를 반씩 섞어서, 그 위에 T1 (main). 기대 약 0.820 | 0.7592※ | pending | [35](subs/35_R1_route_stack.md) |
-| 36 | `R1_test_route_ltr.csv` | #35에서 T1을 뺀 stack만 (ablation). 기대 약 0.810 | 0.7592※ | pending | [35](subs/35_R1_route_stack.md) |
+| 35 | `R1_test_route_ltr_csls_sinkhorn.csv` | #31의 후보와 cross-encoder는 그대로 두고, stack에 train review 경로(학습한 구간 선형 항)와 **리뷰 시각**·평점 차이 feature를 더함. 학습은 정답에 리뷰가 없는/있는 val scenario를 반씩 섞어서, 그 위에 T1 (main). 기대 약 0.820 | 0.7592※ | **0.81256** (best) | [35](subs/35_R1_route_stack.md) |
+| 36 | `R1_test_route_ltr.csv` | #35에서 T1을 뺀 stack만 (ablation). 기대 약 0.810 | 0.7592※ | **0.80209** | [35](subs/35_R1_route_stack.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.

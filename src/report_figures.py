@@ -543,7 +543,8 @@ def fig_kaggle_progress():
     """Kaggle public Recall@10 of the best submission after each stage of the pipeline."""
     steps = [("A_test_bm25_nomask", "BM25"), ("B3_ft_msmarco_listwise", "dense\nbi-encoder (B3)"), ("C1_test_B3_alpha0.2", "fusion\ndense + BM25"),
              ("C2_test_B3_a0.2_w0.3_t4", "+ train-review\nroute"), ("T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn", "+ T1"),
-             ("M5_test_C2_ce_ltr", "+ cross-encoders\nLTR stack"), ("M5_test_C2_ce_ltr_csls_sinkhorn", "+ T1 again")]
+             ("M5_test_C2_ce_ltr", "+ cross-encoders\nLTR stack"), ("M5_test_C2_ce_ltr_csls_sinkhorn", "+ T1 again"),
+             ("R1_test_route_ltr_csls_sinkhorn", "+ review route\n& review times")]
     pts = []
     for exp, label in steps:
         if (RESULTS_DIR / f"{exp}.json").exists():
@@ -555,7 +556,7 @@ def fig_kaggle_progress():
     fig, ax = plt.subplots(figsize=(7.6, 3.3))
     x = np.arange(len(pts))
     ys = np.array([k for _, k in pts]) * 100
-    colors = [GRAY] + [BLUE] * 3 + [AQUA] + [ORANGE] + [AQUA]
+    colors = [GRAY] + [BLUE] * 3 + [AQUA] + [ORANGE] + [AQUA] + [ORANGE]
     ax.bar(x, ys, width=0.62, color=colors[:len(pts)], edgecolor="white", linewidth=1)
     for i, y in enumerate(ys):
         ax.text(i, y + 0.8, f"{y / 100:.3f}", ha="center", va="bottom", fontsize=7.5, color=TEXT)
@@ -563,7 +564,7 @@ def fig_kaggle_progress():
             ax.text(i, 3, f"+{(ys[i] - ys[i - 1]) / 100:.3f}", ha="center", va="bottom", fontsize=6.8, color="white", fontweight="bold")
     ax.set_xticks(x, [l for l, _ in pts], fontsize=7)
     ax.set_ylabel("Kaggle public Recall@10, %")
-    ax.set_ylim(0, 85)
+    ax.set_ylim(0, 90)
     ax.grid(axis="x", visible=False)
     ax.set_title("Best submission after each stage (white: gain over the previous stage)", fontsize=8, loc="left", color=TEXT)
     fig.tight_layout()

@@ -22,6 +22,9 @@ Stack: the conditional logit of src.stack (#31) with more features per candidate
   dr_t     (--features ...,dr) max(0, z_dr - t) for t in DR_KNOTS: the dense review route of note 15 (B3 encoder, cosine
            of the query reviews and d's train reviews, z-scored over the items with reviews; top-100 stored, 0 beyond)
   tmin_b   (--features ...,tmin) bins of the smallest gap between one query review and one of d's train reviews
+  r2r      (--features ...,r2r) the review-to-review cross-encoder logit of src.r2r (experiment R2: the query reviews
+           against d's train reviews, scored jointly), and r2r_gap = r2r - its maximum over the query's candidates
+           with reviews (0 for the best one); the R2 scores cover the same lists and scenarios (results/cands/R2_r2r_*)
 The route, time and rating features are 0 for items without train reviews.
 Fitted on 2 x 2,000 val query instances (maximum likelihood of the gold over each candidate list):
   V1   the gold carries no train reviews; the train-split items carry their 5 reviews (src.fusion, scenario V1)
@@ -55,6 +58,7 @@ ROUTE_KNOTS = (2.0, 3.0, 4.0, 5.0)
 DR_KNOTS = (3.0, 4.0, 5.0)
 TMIN_EDGES = (0.1, 0.25, 0.5, 1.0)                  # years
 DR_EXP = "DR_B3_ft_msmarco_listwise_cos"
+R2R_EXP = "R2_r2r"
 GAP_EDGES = (0.5, 1.0, 2.0, 4.0)                    # years
 YEAR = 365.25 * 86400 * 1000                        # review timestamps are in milliseconds
 L2 = 1e-4
@@ -84,7 +88,7 @@ def bins(x, has, edges):
     return [(has & (x >= lo) & (x < h)).astype(np.float64) for lo, h in zip(edges, hi)]
 
 
-def route_features(zr, gap, rgap, groups, zdr=None, tmin=None) -> np.ndarray:
+def route_features(zr, gap, rgap, groups, zdr=None, tmin=None, r2r=None) -> np.ndarray:
     has = ~np.isnan(zr)
     z = np.where(has, zr, 0.0)
     f = [has.astype(np.float64)] + [np.where(has, np.maximum(z - t, 0.0), 0.0) for t in ROUTE_KNOTS]
@@ -95,6 +99,11 @@ def route_features(zr, gap, rgap, groups, zdr=None, tmin=None) -> np.ndarray:
         f += [np.where(has, np.maximum(zd - t, 0.0), 0.0) for t in DR_KNOTS]
     if "tmin" in groups:
         f += bins(tmin, has, TMIN_EDGES)
+    if "r2r" in groups:  # NaN: the candidate carries no reviews in this scenario
+        hr = ~np.isnan(r2r)
+        top = np.where(hr, r2r, -np.inf).max(1, keepdims=True)
+        top = np.where(np.isfinite(top), top, 0.0)
+        f += [np.where(hr, r2r, 0.0), np.where(hr, np.nan_to_num(r2r) - top, 0.0)]
     return np.stack(f, -1)
 
 
@@ -104,7 +113,18 @@ def feature_names(groups) -> list:
         names += [f"dr_hinge_{t:g}" for t in DR_KNOTS]
     if "tmin" in groups:
         names += [f"tmin_{lo:g}_{hi:g}" for lo, hi in zip(TMIN_EDGES, TMIN_EDGES[1:] + (np.inf,))]
+    if "r2r" in groups:
+        names += ["r2r", "r2r_gap"]
     return names
+
+
+def r2r_scores(split: str, qids: list, cands: np.ndarray) -> np.ndarray:
+    """R2 logits of every candidate (NaN: no reviews), from results/cands/R2_r2r_{split}.npz (same lists)."""
+    d = np.load(RESULTS_DIR / "cands" / f"{R2R_EXP}_{split}.npz")
+    pos = {q: i for i, q in enumerate(d["query_ids"].tolist())}
+    rows = np.array([pos[q] for q in qids])
+    assert (d["item_idx"][rows].astype(np.int64) == cands).all(), split
+    return d["r2r"][rows].astype(np.float64)
 
 
 def dense_route(split: str, qids: list, cands: np.ndarray) -> np.ndarray:
@@ -186,7 +206,7 @@ def main():
     ap.add_argument("--ce", default="M4k100_ce,M5k100_ce", help="cross-encoder experiments: results/cands/<ce>_{val,test}.npz")
     ap.add_argument("--tag", default="R1")
     ap.add_argument("--val-only", action="store_true", help="stop after the validation table")
-    ap.add_argument("--features", default="route,time,rating", help="feature groups: route,time,rating[,dr][,tmin]")
+    ap.add_argument("--features", default="route,time,rating", help="feature groups: route,time,rating[,dr][,tmin][,r2r]")
     args = ap.parse_args()
     t0 = time.time()
     ces, groups = args.ce.split(","), set(args.features.split(","))
@@ -237,7 +257,10 @@ def main():
         gap, rgap = gaps(qt, qr, it, ir, vI)
         zdr = dense_route(name, ws.val_qids, vI) if "dr" in groups else None
         tmin = min_gap(query_times(val_q, q_reviews), iall, vI) if "tmin" in groups else None
-        feats[name] = np.concatenate([s1[..., None], np.stack(vC, -1), route_features(zr, gap, rgap, groups, zdr, tmin)], -1)
+        rr = r2r_scores(name, ws.val_qids, vI) if "r2r" in groups else None
+        if rr is not None:
+            assert (np.isnan(rr) == np.isnan(zr)).all(), f"{name}: R2 and route disagree on which items carry reviews"
+        feats[name] = np.concatenate([s1[..., None], np.stack(vC, -1), route_features(zr, gap, rgap, groups, zdr, tmin, rr)], -1)
         s2 = s1 + ROUTE_W * np.where(np.isnan(zr), 0.0, np.maximum(zr - ROUTE_TAU, 0.0))
         base[name] = np.concatenate([s2[..., None], np.stack(vC, -1)], -1)
         rs[name] = vr
@@ -253,6 +276,9 @@ def main():
         r10 = [table[label][k]["recall@10"] for k in Fs]
         table[label]["mean_recall@10"] = round(float(np.mean(r10)), 4)
         print(f"[{args.tag}] {label}: V1 {r10[0]:.4f} V2* {r10[1]:.4f} mean {np.mean(r10):.4f}", flush=True)
+        if label == "route_stack":  # cross-fitted val scores, for error analysis and the report's cases
+            np.savez_compressed(RESULTS_DIR / "cands" / f"{args.tag}_val_scores.npz", query_ids=np.array(ws.val_qids),
+                                item_idx=vI.astype(np.int32), **{k: v.astype(np.float32) for k, v in sc.items()})
     # the #31 stack itself: fitted on V1 only (C1 without the route bonus), applied with the bonus
     sc31 = {k: np.zeros(vI.shape) for k in base}
     for tr in (half, ~half):
@@ -289,7 +315,10 @@ def main():
     gap, rgap = gaps(qt, qr, it, ir, tI)
     zdr = dense_route("test", qids, tI) if "dr" in groups else None
     tmin = min_gap(query_times(test, all5), iall, tI) if "tmin" in groups else None
-    Ft = np.concatenate([s1[..., None], np.stack(tC, -1), route_features(zr, gap, rgap, groups, zdr, tmin)], -1)
+    rr = r2r_scores("test", qids, tI) if "r2r" in groups else None
+    if rr is not None:
+        assert (np.isnan(rr) == np.isnan(zr)).all(), "test: R2 and route disagree on which items carry reviews"
+    Ft = np.concatenate([s1[..., None], np.stack(tC, -1), route_features(zr, gap, rgap, groups, zdr, tmin, rr)], -1)
     stacked = Ft @ w_all
 
     # T1 as in #31: beta fitted on the val stacked scores (both scenarios)
@@ -324,8 +353,11 @@ def main():
                      "top10_overlap": round(float(np.mean([len(set(a[:TOP_K]) & set(b)) for a, b in zip(new, ref10)]) / TOP_K), 4)}
     print(f"[{args.tag}] test diagnostics: {json.dumps(diag)}", flush=True)
     config.update({"test_candidates": f"{ces[0]}_test lists (#31, C2 top-100)", "beta": round(beta, 4), "beta_csls": round(beta_csls, 4)})
-    save_result(args.tag, config, {"val": table, "weights": weights, "kaggle_public_recall@10": None},
-                runtime_sec=round(time.time() - t0, 1), test_diagnostics=diag)
+    save_result(args.tag, config, {"val": table, "weights": weights}, runtime_sec=round(time.time() - t0, 1), test_diagnostics=diag)
+    for m in scores:  # one record per submission file (as src.stack); the Kaggle score is filled in by hand
+        save_result(f"{args.tag}_test_route_{m}", config | {"method": m, "source": args.tag},
+                    {"val_route_stack": table["route_stack"], "kaggle_public_recall@10": None},
+                    submission=diag[m]["submission"], diagnostics=diag[m] | diag["vs_31"])
     print(f"[{args.tag}] done in {time.time() - t0:.0f}s")
 
 

@@ -1,8 +1,8 @@
 {
  "exp_id": "R1",
- "time_utc": "2026-12-13T08:53:49+00:00",
+ "time_utc": "2026-12-13T09:09:55+00:00",
  "git": {
-  "commit": "72602daefa555727079efca960f39cfab186ac6d",
+  "commit": "c8d4c806cf58f145bdf7357582da73cb46386d34",
   "dirty": true
  },
  "data_md5": {
@@ -200,10 +200,9 @@
    "tmin_0.25_0.5": 0.4637,
    "tmin_0.5_1": 0.309,
    "tmin_1_inf": -0.7779
-  },
-  "kaggle_public_recall@10": null
+  }
  },
- "runtime_sec": 75.5,
+ "runtime_sec": 73.2,
  "test_diagnostics": {
   "ltr": {
    "submission": "submissions/R1_test_route_ltr.csv",
