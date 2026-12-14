@@ -1,0 +1,107 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 11180.47it/s]
+[transformers] [1mBertForSequenceClassification LOAD REPORT[0m from: sentence-transformers/msmarco-bert-base-dot-v5
+Key               | Status  | 
+------------------+---------+-
+classifier.weight | MISSING | 
+classifier.bias   | MISSING | 
+
+Notes:
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+/Users/chanlee/data304-final-project/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3207: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+[R2_r2r] init=sentence-transformers/msmarco-bert-base-dot-v5 device=mps train reviews tokenized (11s)
+[transformers] `use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+  epoch 1 step 0/1125 loss 2.0934 (7s, 17.1 seq/s)
+  epoch 1 step 50/1125 loss 2.0733 (383s, 17.1 seq/s)
+  epoch 1 step 100/1125 loss 2.0260 (760s, 17.0 seq/s)
+  epoch 1 step 150/1125 loss 1.8845 (1135s, 17.0 seq/s)
+  epoch 1 step 200/1125 loss 1.7519 (1514s, 17.0 seq/s)
+  epoch 1 step 250/1125 loss 1.8933 (1888s, 17.0 seq/s)
+  epoch 1 step 300/1125 loss 1.7180 (2266s, 17.0 seq/s)
+  epoch 1 step 350/1125 loss 1.6622 (2640s, 17.0 seq/s)
+  epoch 1 step 400/1125 loss 1.8555 (3018s, 17.0 seq/s)
+  epoch 1 step 450/1125 loss 1.4628 (3399s, 17.0 seq/s)
+  epoch 1 step 500/1125 loss 1.8370 (3773s, 17.0 seq/s)
+  epoch 1 step 550/1125 loss 1.7380 (4153s, 17.0 seq/s)
+  epoch 1 step 600/1125 loss 1.7975 (4526s, 17.0 seq/s)
+  epoch 1 step 650/1125 loss 1.8409 (4903s, 17.0 seq/s)
+  epoch 1 step 700/1125 loss 1.7687 (5278s, 17.0 seq/s)
+  epoch 1 step 750/1125 loss 1.6225 (5652s, 17.0 seq/s)
+  epoch 1 step 800/1125 loss 1.7598 (6033s, 17.0 seq/s)
+  epoch 1 step 850/1125 loss 1.0286 (6408s, 17.0 seq/s)
+  epoch 1 step 900/1125 loss 1.2660 (6787s, 17.0 seq/s)
+  epoch 1 step 950/1125 loss 1.4565 (7162s, 17.0 seq/s)
+  epoch 1 step 1000/1125 loss 1.3729 (7534s, 17.0 seq/s)
+  epoch 1 step 1050/1125 loss 1.4827 (7908s, 17.0 seq/s)
+  epoch 1 step 1100/1125 loss 0.9783 (8287s, 17.0 seq/s)
+  epoch 1 done: loss 1.7063 in 8471s
+  epoch 2 step 0/1125 loss 1.2170 (7s, 18.6 seq/s)
+  epoch 2 step 50/1125 loss 1.0829 (377s, 17.3 seq/s)
+  epoch 2 step 100/1125 loss 0.9037 (755s, 17.1 seq/s)
+  epoch 2 step 150/1125 loss 1.1796 (1136s, 17.0 seq/s)
+  epoch 2 step 200/1125 loss 1.4972 (1514s, 17.0 seq/s)
+  epoch 2 step 250/1125 loss 1.3343 (1889s, 17.0 seq/s)
+  epoch 2 step 300/1125 loss 1.6613 (2262s, 17.0 seq/s)
+  epoch 2 step 350/1125 loss 1.4237 (2639s, 17.0 seq/s)
+  epoch 2 step 400/1125 loss 1.4911 (3011s, 17.0 seq/s)
+  epoch 2 step 450/1125 loss 1.2253 (3384s, 17.1 seq/s)
+  epoch 2 step 500/1125 loss 1.3035 (3759s, 17.1 seq/s)
+  epoch 2 step 550/1125 loss 1.2529 (4138s, 17.0 seq/s)
+  epoch 2 step 600/1125 loss 1.4278 (4514s, 17.0 seq/s)
+  epoch 2 step 650/1125 loss 1.2296 (4895s, 17.0 seq/s)
+  epoch 2 step 700/1125 loss 1.6660 (5274s, 17.0 seq/s)
+  epoch 2 step 750/1125 loss 1.2774 (5645s, 17.0 seq/s)
+  epoch 2 step 800/1125 loss 1.7254 (6028s, 17.0 seq/s)
+  epoch 2 step 850/1125 loss 1.1279 (6401s, 17.0 seq/s)
+  epoch 2 step 900/1125 loss 1.1546 (6777s, 17.0 seq/s)
+  epoch 2 step 950/1125 loss 1.1923 (7150s, 17.0 seq/s)
+  epoch 2 step 1000/1125 loss 1.4779 (7522s, 17.0 seq/s)
+  epoch 2 step 1050/1125 loss 1.4526 (7897s, 17.0 seq/s)
+  epoch 2 step 1100/1125 loss 1.5826 (8268s, 17.0 seq/s)
+  epoch 2 done: loss 1.4113 in 8449s
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  1.82it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  1.82it/s]
+  [V1] 128/84,865 pairs (2s, 72 pairs/s)
+  [V1] 25,728/84,865 pairs (344s, 75 pairs/s)
+  [V1] 51,328/84,865 pairs (687s, 75 pairs/s)
+  [V1] 76,928/84,865 pairs (1021s, 75 pairs/s)
+  [V2s] 128/95,473 pairs (2s, 73 pairs/s)
+  [V2s] 25,728/95,473 pairs (344s, 75 pairs/s)
+  [V2s] 51,328/95,473 pairs (691s, 74 pairs/s)
+  [V2s] 76,928/95,473 pairs (1001s, 77 pairs/s)
+[R2_r2r] V2* R2 alone among candidates with reviews: {'n_queries_gold_in_list': 1796, 'recall@1': 0.2767, 'recall@10': 0.7372}
+  [test] 128/851,750 pairs (2s, 72 pairs/s)
+  [test] 25,728/851,750 pairs (345s, 74 pairs/s)
+  [test] 51,328/851,750 pairs (689s, 74 pairs/s)
+  [test] 76,928/851,750 pairs (1033s, 74 pairs/s)
+  [test] 102,528/851,750 pairs (1377s, 74 pairs/s)
+  [test] 128,128/851,750 pairs (1721s, 74 pairs/s)
+  [test] 153,728/851,750 pairs (2064s, 74 pairs/s)
+  [test] 179,328/851,750 pairs (2408s, 74 pairs/s)
+  [test] 204,928/851,750 pairs (2752s, 74 pairs/s)
+  [test] 230,528/851,750 pairs (3096s, 74 pairs/s)
+  [test] 256,128/851,750 pairs (3439s, 74 pairs/s)
+  [test] 281,728/851,750 pairs (3783s, 74 pairs/s)
+  [test] 307,328/851,750 pairs (4127s, 74 pairs/s)
+  [test] 332,928/851,750 pairs (4472s, 74 pairs/s)
+  [test] 358,528/851,750 pairs (4823s, 74 pairs/s)
+  [test] 384,128/851,750 pairs (5168s, 74 pairs/s)
+  [test] 409,728/851,750 pairs (5512s, 74 pairs/s)
+  [test] 435,328/851,750 pairs (5855s, 74 pairs/s)
+  [test] 460,928/851,750 pairs (6199s, 74 pairs/s)
+  [test] 486,528/851,750 pairs (6543s, 74 pairs/s)
+  [test] 512,128/851,750 pairs (6887s, 74 pairs/s)
+  [test] 537,728/851,750 pairs (7231s, 74 pairs/s)
+  [test] 563,328/851,750 pairs (7574s, 74 pairs/s)
+  [test] 588,928/851,750 pairs (7918s, 74 pairs/s)
+  [test] 614,528/851,750 pairs (8267s, 74 pairs/s)
+  [test] 640,128/851,750 pairs (8616s, 74 pairs/s)
+  [test] 665,728/851,750 pairs (8965s, 74 pairs/s)
+  [test] 691,328/851,750 pairs (9309s, 74 pairs/s)
+  [test] 716,928/851,750 pairs (9642s, 74 pairs/s)
+  [test] 742,528/851,750 pairs (9956s, 75 pairs/s)
+  [test] 768,128/851,750 pairs (10250s, 75 pairs/s)
+  [test] 793,728/851,750 pairs (10521s, 75 pairs/s)
+  [test] 819,328/851,750 pairs (10767s, 76 pairs/s)
+  [test] 844,928/851,750 pairs (10975s, 77 pairs/s)
+[R2_r2r] done in 30192s

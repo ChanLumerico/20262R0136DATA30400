@@ -1,0 +1,83 @@
+{
+ "exp_id": "R2d200_r2r",
+ "time_utc": "2026-12-13T21:25:17+00:00",
+ "git": {
+  "commit": null,
+  "dirty": null
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "init": "sentence-transformers/msmarco-bert-base-dot-v5",
+  "max_len": 512,
+  "group": 8,
+  "epochs": 2,
+  "lr": 2e-05,
+  "warmup": 0.1,
+  "queries_per_step": 16,
+  "micro_queries": 2,
+  "score_batch_size": 128,
+  "limit": null,
+  "grad_ckpt": false,
+  "extend_from": "R2_r2r",
+  "val_lists": "C1_B3_alpha0.2_d200_val",
+  "test_lists": "T1_test_C2_B3_a0.2_w0.3_t4_d200",
+  "out_id": "R2d200_r2r",
+  "device": null,
+  "lists": [
+   "C1_B3_alpha0.2_d200_val",
+   "T1_test_C2_B3_a0.2_w0.3_t4_d200"
+  ],
+  "weights": "/Users/chanlee/data304-final-project/checkpoints/R2_r2r/final"
+ },
+ "metrics": {
+  "check": {
+   "V1": {
+    "pairs": 256,
+    "max_abs_diff": 0.0
+   },
+   "V2s": {
+    "pairs": 256,
+    "max_abs_diff": 0.0
+   },
+   "test": {
+    "pairs": 256,
+    "max_abs_diff": 0.0
+   }
+  },
+  "V2s_r2r_alone": {
+   "n_queries_gold_in_list": 1850,
+   "recall@1": 0.2503,
+   "recall@10": 0.6751
+  }
+ },
+ "env": {
+  "device": "mps",
+  "torch": "2.15.0",
+  "python": "3.12.12",
+  "platform": "macOS-27.3-arm64-arm-64bit"
+ },
+ "history": [],
+ "timing": {
+  "V1": {
+   "pairs": 82160,
+   "sec": 1061.6,
+   "pairs_per_sec": 77.4
+  },
+  "V2s": {
+   "pairs": 91507,
+   "sec": 1096.9,
+   "pairs_per_sec": 83.4
+  },
+  "test": {
+   "pairs": 818923,
+   "sec": 10616.6,
+   "pairs_per_sec": 77.1
+  }
+ },
+ "runtime_sec": 12808.5
+}

@@ -1,0 +1,75 @@
+{
+ "exp_id": "R2_r2r",
+ "time_utc": "2026-12-13T17:51:27+00:00",
+ "git": {
+  "commit": null,
+  "dirty": null
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "init": "sentence-transformers/msmarco-bert-base-dot-v5",
+  "max_len": 512,
+  "group": 8,
+  "epochs": 2,
+  "lr": 2e-05,
+  "warmup": 0.1,
+  "queries_per_step": 16,
+  "micro_queries": 2,
+  "score_batch_size": 128,
+  "limit": null,
+  "grad_ckpt": true,
+  "device": null,
+  "lists": "M4k100_ce",
+  "weights": "/Users/chanlee/data304-final-project/checkpoints/R2_r2r/final"
+ },
+ "metrics": {
+  "V2s_r2r_alone": {
+   "n_queries_gold_in_list": 1796,
+   "recall@1": 0.2767,
+   "recall@10": 0.7372
+  }
+ },
+ "env": {
+  "device": "mps",
+  "torch": "2.15.0",
+  "python": "3.12.12",
+  "platform": "macOS-27.3-arm64-arm-64bit"
+ },
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 1.7063,
+   "train_sec": 8471.0,
+   "train_seq_per_sec": 17.0
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.4113,
+   "train_sec": 8449.0,
+   "train_seq_per_sec": 17.0
+  }
+ ],
+ "timing": {
+  "V1": {
+   "pairs": 84865,
+   "sec": 1095.9,
+   "pairs_per_sec": 77.4
+  },
+  "V2s": {
+   "pairs": 95473,
+   "sec": 1135.6,
+   "pairs_per_sec": 84.1
+  },
+  "test": {
+   "pairs": 851750,
+   "sec": 11016.3,
+   "pairs_per_sec": 77.3
+  }
+ },
+ "runtime_sec": 30191.4
+}

@@ -546,13 +546,17 @@ def stage_extend(args):
     smoke, t0 = args.limit is not None, time.time()
     out_dir = SMOKE_DIR if smoke else RESULTS_DIR
     src_id, out_id = args.exp_id, args.out_id
-    rc = find_result(src_id, smoke)["config"]
+    root_id = src_id  # an extended experiment (e.g. Q1k100_ce) points to the run that trained the weights (Q1_ce)
+    while "source_exp" in find_result(root_id, smoke)["config"]:
+        root_id = find_result(root_id, smoke)["config"]["source_exp"]
+    rc = find_result(root_id, smoke)["config"]
+    val_cands, test_cands = args.val_cands or VAL_CANDS, args.test_cands or TEST_CANDS
     # the weight check below compares logits, so scoring runs as in the run unless overridden
     args.compile = args.compile or rc.get("compile", "off")
     args.score_half, args.amp_dtype = args.score_half or rc.get("score_half", "off"), args.amp_dtype or rc.get("amp_dtype", "auto")
-    ckpt = CKPT_DIR / src_id / "final"
+    ckpt = CKPT_DIR / root_id / "final"
     if not ckpt.exists():
-        raise SystemExit(f"{ckpt} not found: the weights of {src_id} are needed (they are written by `run` and are not in git)")
+        raise SystemExit(f"{ckpt} not found: the weights of {root_id} are needed (they are written by `run` and are not in git)")
     old = {s: np.load(p) for s in ("val", "test") if (p := out_dir / "cands" / f"{src_id}_{s}.npz").exists()}
     if "val" not in old:
         raise SystemExit(f"{src_id}_val.npz not found: the stored val logits are needed for the weight check")
@@ -584,7 +588,7 @@ def stage_extend(args):
         tq = old["test"]["query_ids"].tolist()
     else:  # run --no-test: the test list of every query, scored from rank 1
         tq = [q["query_id"] for q in (test[:args.limit] if smoke else test)]
-    (vc, vs), (tc, _) = lists(VAL_CANDS, vq), lists(TEST_CANDS, tq)
+    (vc, vs), (tc, _) = lists(val_cands, vq), lists(test_cands, tq)
     D0 = {s: old[s]["item_idx"].shape[1] if s in old else 0 for s in ("val", "test")}
     assert max(D0.values()) <= args.depth and min(D0.values()) < args.depth, f"stored depths {D0}, requested {args.depth}"
     assert D0["val"] > 0 and (old["val"]["item_idx"] == vc[:, :D0["val"]]).all(), "stored val candidates differ from the val lists"
@@ -617,23 +621,25 @@ def stage_extend(args):
             return stored.astype(np.float32)
         s, timing[split] = score(model, P, [(q, int(i)) for q, row in zip(qids, cands[:, d0:]) for i in row], args, device, amp, split)
         return np.concatenate((stored, s.reshape(len(qids), -1)), 1).astype(np.float32)
-    ce_v, ce_t = extend_split("val", vq, vc), extend_split("test", tq, tc)
     (out_dir / "cands").mkdir(parents=True, exist_ok=True)
+    ce_v = extend_split("val", vq, vc)  # written before the long test pass, so val can be inspected while test runs
     np.savez_compressed(out_dir / "cands" / f"{out_id}_val.npz", query_ids=np.array(vq), item_idx=vc.astype(np.int32), ce=ce_v)
+    print(f"[{out_id}] val written ({time.time() - t0:.0f}s)", flush=True)
+    ce_t = extend_split("test", tq, tc)
     np.savez_compressed(out_dir / "cands" / f"{out_id}_test.npz", query_ids=np.array(tq), item_idx=tc.astype(np.int32), ce=ce_t)
 
     ks = sorted({1, 10, D0["val"], args.depth} - {0})
     r = gold_ranks(vc, vg)
-    val = {"candidates": f"{VAL_CANDS} top-{args.depth}", "n_queries": len(vq), "base": summarize(r, ks=ks),
+    val = {"candidates": f"{val_cands} top-{args.depth}", "n_queries": len(vq), "base": summarize(r, ks=ks),
            "ce": summarize(gold_ranks(rerank(vc, ce_v), vg), ks=ks)}
     if (r >= 0).sum() >= 10:
         from src.stack import cross_fit
         val["stack_2fold"] = summarize(gold_ranks(rerank(vc, cross_fit(vs, ce_v.astype(np.float64), r)[0]), vg), ks=ks)
     print(f"[{out_id}] val top-{args.depth}: R@10 first stage {val['base']['recall@10']:.4f}, cross-encoder {val['ce']['recall@10']:.4f}, "
           f"stack {val.get('stack_2fold', {}).get('recall@10', float('nan')):.4f}", flush=True)
-    config = {"source_exp": src_id, "weights": str(ckpt.relative_to(ROOT)), "selected_epoch": find_result(src_id, smoke).get("selected_epoch"),
+    config = {"source_exp": src_id, "weights": str(ckpt.relative_to(ROOT)), "selected_epoch": find_result(root_id, smoke).get("selected_epoch"),
               "stored_depth": D0["val"] if D0["val"] == D0["test"] else D0, "depth": args.depth, "max_len": rc["max_len"], "query_budget": rc["query_budget"],
-              "val_candidates": VAL_CANDS, "test_candidates": TEST_CANDS, "score_batch_size": args.score_batch_size,
+              "val_candidates": val_cands, "test_candidates": test_cands, "score_batch_size": args.score_batch_size,
               "compile": args.compile, "score_half": args.score_half, "amp_dtype": args.amp_dtype}
     if device.type == "cuda":
         env["gpu_peak_mem_gib"] = round(torch.cuda.max_memory_allocated() / 2**30, 2)
@@ -648,6 +654,8 @@ def main():
     ap.add_argument("--out-id", default=None, help="extend: experiment id of the merged candidate lists")
     ap.add_argument("--depth", type=int, default=100, help="extend: score the candidate lists down to this rank")
     ap.add_argument("--check-tol", type=float, default=0.1, help="extend: max |logit difference| allowed when re-scoring stored pairs")
+    ap.add_argument("--val-cands", default=None, help=f"extend: val candidate lists in results/cands (default {VAL_CANDS})")
+    ap.add_argument("--test-cands", default=None, help=f"extend: test candidate lists in results/cands (default {TEST_CANDS})")
     ap.add_argument("--dense-exp", default="B3_ft_msmarco_listwise", help="negatives: bi-encoder experiment for hard negatives")
     ap.add_argument("--ids", default=",".join(PILOT_IDS), help="pick: pilot experiment ids")
     ap.add_argument("--exp-id", default="M2_ce")

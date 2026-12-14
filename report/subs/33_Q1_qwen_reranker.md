@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| 상태 | Pilot(zero-shot) 완료, 2026-12-13. Q1은 RunPod A40에서 2026-12-13 16:50 KST에 시작(gate 판정 약 12-14 00시, test 채점 약 06시 45분 예상). 결과는 실행 후에 채운다 |
+| 상태 | Pilot(zero-shot) 완료, 2026-12-13. Q1 학습과 val은 RunPod A40에서 2026-12-13 16:50–23:45 KST(415분), **gate 통과(+0.0415)**. Test top-100 채점은 2026-12-13 23:45 – 12-14 05:31 KST(1,985,800쌍, 20,597초, 96쌍/s; 저장된 val logit 1,000쌍 재채점 차이 최대 0.027). 점수는 #38(노트 38)부터 쓰인다. 같은 weights로 101–200위도 채점(노트 39) |
 | 실행 | Pilot: Mac Studio(M4 Max, MPS), `python -m src.qwen_pilot rerank|embed`. Q1: RunPod A40, `bash scripts/run_q1_pod.sh`. Hard negative: Mac Studio, `bash scripts/prep_negatives_mps.sh`. 결합과 T1은 로컬 CPU |
 | 모델 | `Qwen/Qwen3-Reranker-0.6B` (Q1, pilot), `Qwen/Qwen3-Embedding-0.6B` (pilot만) |
 | 모델 확인 | 과제 지침(p.2): 공개 사전학습 모델은 Amazon 상품 데이터로 fine-tune되지 않았어야 하고, 확인 책임은 학생에게 있다. 두 모델의 fine-tune 데이터(arXiv 2506.05176, Table 6): MS MARCO, NQ, HotpotQA, NLI, DuReader, T2-Ranking, SimCLUE, MIRACL, MLDR, Mr.TyDi, Multi-CPR, CodeSearchNet "etc." + Qwen3로 만든 합성 데이터. Amazon 데이터셋은 이름이 없다. 다만 목록이 "etc."로 끝나 전부 확인할 수는 없었고, Multi-CPR에는 중국어 전자상거래 분야가 있다(Amazon 아님, 원문으로는 확인하지 못함). 기반 모델 Qwen3의 사전학습 데이터는 공개되지 않은 웹 데이터다 |
@@ -76,5 +76,26 @@ Padding과 compile은 무관했고, bf16의 짧은 가수부(7 bit)가 원인이
 | Stack 이득 (val) | +0.010 / +0.000 – +0.020 | 다른 사전학습에서 오는 다양성. M5 추가 때 +0.013, M6 +0.0075 |
 | #33 stack + T1 (gate 통과 시) | 0.795 / 0.787–0.803 | #31(0.78648) + val 이득 × 0.8(지금까지 stack 증분이 test로 옮겨진 비율) |
 
-## 결과
-(실행 후 작성)
+## 결과 (validation)
+| | Epoch 1 | Epoch 2 (선택) |
+|---|---|---|
+| Train loss (epoch 평균) | 0.857 | 0.435 |
+| 학습 시간 | 173분 (13.9 seq/s) | 171분 (14.0 seq/s) |
+| Q1 단독 val R@10 | 0.7415 | 0.7410 |
+| 1단계 + Q1 stack (2-fold) | 0.7535 | **0.7550** |
+
+`EPOCH_RULE`(stack 2-fold 최대)로 epoch 2를 골랐다. Val 채점은 epoch마다 200,000쌍, 약 35분(96쌍/s)이었다.
+
+| Val R@10 (V1, 같은 C1 top-100) | R@1 | R@10 |
+|---|---|---|
+| 1단계 (C1) | 0.3005 | 0.6405 |
+| M4 (bert-base) 단독 | 0.364 | 0.683 |
+| M5 (bert-large) 단독 | 0.362 | 0.6925 |
+| **Q1 (Qwen3-Reranker-0.6B fine-tune) 단독** | **0.4255** | **0.741** |
+| Stack: 1단계 + M4 + M5 (#31) | — | 0.719 |
+| **Stack: 1단계 + M4 + M5 + Q1** | — | **0.7605** |
+
+- **Gate**: +0.0415 (기준 +0.005) → 통과. Test top-100 채점을 시작했다. 다시 불러온 가중치가 저장된 val logit을 재현하는지 확인했다(1,000쌍, 최대 차이 0.027, 허용 0.1).
+- **기대와 비교**: Q1 단독 0.741은 예상 범위(0.66–0.74)의 위 끝이다. Stack 이득 +0.0415는 예상 범위(+0.000 – +0.020)를 크게 넘었다. M5를 더했을 때(+0.013)의 3배다.
+- Q1 하나(0.755, 1단계와 stack)가 M4 + M5 stack(0.719)보다 높다. Zero-shot에서는 1단계보다도 낮았던 모델(0.630, top-30)이 fine-tune 후 가장 강한 feature가 되었다. 사전학습이 다른 모델이 BERT와 다른 실수를 한다는 가설과 맞는다. 다만 Q1이 BERT보다 크고(0.6B) 입력도 길다(768 token, 리뷰 384)는 차이도 함께 있어서, 이득을 사전학습 차이 하나로 돌릴 수는 없다.
+- R1 stack(노트 35)에 Q1을 더하면 val 평균이 0.7592 → 0.7960이다(노트 37 표).

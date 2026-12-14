@@ -1,0 +1,22 @@
+Loading weights:   0%|          | 0/201 [00:00<?, ?it/s]Loading weights: 100%|██████████| 201/201 [00:00<00:00, 9703.67it/s]
+[R2u230_r2r] init=sentence-transformers/msmarco-bert-base-dot-v5 device=mps train reviews tokenized (11s)
+  [check V1] 128/256 pairs (2s, 60 pairs/s)
+[R2u230_r2r] V1: re-scored 256 stored pairs, max |difference| 0.00000
+  [V1] 128/25,123 pairs (2s, 73 pairs/s)
+  [check V2s] 128/256 pairs (2s, 72 pairs/s)
+[R2u230_r2r] V2s: re-scored 256 stored pairs, max |difference| 0.00000
+  [V2s] 128/27,962 pairs (2s, 72 pairs/s)
+  [V2s] 25,728/27,962 pairs (322s, 80 pairs/s)
+[R2u230_r2r] V2* R2 alone among candidates with reviews: {'n_queries_gold_in_list': 1885, 'recall@1': 0.243, 'recall@10': 0.6546}
+  [check test] 128/256 pairs (2s, 73 pairs/s)
+[R2u230_r2r] test: re-scored 256 stored pairs, max |difference| 0.00000
+  [test] 128/224,086 pairs (2s, 74 pairs/s)
+  [test] 25,728/224,086 pairs (349s, 74 pairs/s)
+  [test] 51,328/224,086 pairs (698s, 74 pairs/s)
+  [test] 76,928/224,086 pairs (1041s, 74 pairs/s)
+  [test] 102,528/224,086 pairs (1390s, 74 pairs/s)
+  [test] 128,128/224,086 pairs (1739s, 74 pairs/s)
+  [test] 153,728/224,086 pairs (2086s, 74 pairs/s)
+  [test] 179,328/224,086 pairs (2432s, 74 pairs/s)
+  [test] 204,928/224,086 pairs (2754s, 74 pairs/s)
+[R2u230_r2r] done in 3626s

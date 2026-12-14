@@ -118,9 +118,35 @@ def feature_names(groups) -> list:
     return names
 
 
-def r2r_scores(split: str, qids: list, cands: np.ndarray) -> np.ndarray:
-    """R2 logits of every candidate (NaN: no reviews), from results/cands/R2_r2r_{split}.npz (same lists)."""
-    d = np.load(RESULTS_DIR / "cands" / f"{R2R_EXP}_{split}.npz")
+def load_ces(ces: list, split: str, qids: list):
+    """Candidate lists (those of the deepest cross-encoder file) and every cross-encoder's logits, aligned by query.
+    A shallower file must hold the same items in its first ranks; its deeper ranks are NaN (note 39)."""
+    ds = [np.load(RESULTS_DIR / "cands" / f"{c}_{split}.npz") for c in ces]
+    rows = [np.array([pos[q] for q in qids]) for pos in ({q: i for i, q in enumerate(d["query_ids"].tolist())} for d in ds)]
+    depths = [d["item_idx"].shape[1] for d in ds]
+    k0 = int(np.argmax(depths))
+    I = ds[k0]["item_idx"][rows[k0]].astype(np.int64)
+    C = []
+    for c, d, r, k in zip(ces, ds, rows, depths):
+        assert (d["item_idx"][r].astype(np.int64) == I[:, :k]).all(), f"{c}: lists differ from the first {k} ranks"
+        x = np.full(I.shape, np.nan)
+        x[:, :k] = d["ce"][r]
+        C.append(x)
+    return I, C, len(set(depths)) > 1
+
+
+def ce_block(C: list, mixed: bool) -> np.ndarray:
+    """Cross-encoder features: the logits (0 where a shallower cross-encoder did not score the candidate) and, when
+    the depths differ, `ce_short` = 1 for those candidates."""
+    X = np.stack([np.nan_to_num(c, nan=0.0) for c in C], -1)
+    if mixed:
+        X = np.concatenate([X, np.isnan(np.stack(C, -1)).any(-1, keepdims=True).astype(np.float64)], -1)
+    return X
+
+
+def r2r_scores(exp: str, split: str, qids: list, cands: np.ndarray) -> np.ndarray:
+    """R2 logits of every candidate (NaN: no reviews), from results/cands/<exp>_{split}.npz (same lists)."""
+    d = np.load(RESULTS_DIR / "cands" / f"{exp}_{split}.npz")
     pos = {q: i for i, q in enumerate(d["query_ids"].tolist())}
     rows = np.array([pos[q] for q in qids])
     assert (d["item_idx"][rows].astype(np.int64) == cands).all(), split
@@ -206,6 +232,7 @@ def main():
     ap.add_argument("--ce", default="M4k100_ce,M5k100_ce", help="cross-encoder experiments: results/cands/<ce>_{val,test}.npz")
     ap.add_argument("--tag", default="R1")
     ap.add_argument("--val-only", action="store_true", help="stop after the validation table")
+    ap.add_argument("--r2r", default=R2R_EXP, help="R2 scores for the r2r features: results/cands/<id>_{V1,V2s,test}.npz")
     ap.add_argument("--features", default="route,time,rating", help="feature groups: route,time,rating[,dr][,tmin][,r2r]")
     args = ap.parse_args()
     t0 = time.time()
@@ -217,13 +244,8 @@ def main():
     val_q = [train[p] for p in val_pos]
     assert [q["query_id"] for q in val_q] == ws.val_qids
     N = ws.corpus.n_docs
-    ces_v = [np.load(RESULTS_DIR / "cands" / f"{c}_val.npz") for c in ces]
-    vpos = {q: i for i, q in enumerate(ces_v[0]["query_ids"].tolist())}
-    vrow = np.array([vpos[q] for q in ws.val_qids])
-    vI = ces_v[0]["item_idx"][vrow].astype(np.int64)
-    for c, d in zip(ces, ces_v):
-        assert (d["item_idx"][np.array([dict(zip(d["query_ids"].tolist(), range(len(d["query_ids"]))))[q] for q in ws.val_qids])] == vI).all(), c
-    vC = [d["ce"][vrow].astype(np.float64) for d in ces_v]
+    vI, vC, mixed = load_ces(ces, "val", ws.val_qids)
+    vCB = ce_block(vC, mixed)
     vg = ws.val_gold
     vr = gold_ranks(vI, vg)
 
@@ -257,15 +279,15 @@ def main():
         gap, rgap = gaps(qt, qr, it, ir, vI)
         zdr = dense_route(name, ws.val_qids, vI) if "dr" in groups else None
         tmin = min_gap(query_times(val_q, q_reviews), iall, vI) if "tmin" in groups else None
-        rr = r2r_scores(name, ws.val_qids, vI) if "r2r" in groups else None
+        rr = r2r_scores(args.r2r, name, ws.val_qids, vI) if "r2r" in groups else None
         if rr is not None:
             assert (np.isnan(rr) == np.isnan(zr)).all(), f"{name}: R2 and route disagree on which items carry reviews"
-        feats[name] = np.concatenate([s1[..., None], np.stack(vC, -1), route_features(zr, gap, rgap, groups, zdr, tmin, rr)], -1)
+        feats[name] = np.concatenate([s1[..., None], vCB, route_features(zr, gap, rgap, groups, zdr, tmin, rr)], -1)
         s2 = s1 + ROUTE_W * np.where(np.isnan(zr), 0.0, np.maximum(zr - ROUTE_TAU, 0.0))
-        base[name] = np.concatenate([s2[..., None], np.stack(vC, -1)], -1)
+        base[name] = np.concatenate([s2[..., None], vCB], -1)
         rs[name] = vr
         print(f"[{args.tag}] {name}: features {feats[name].shape} ({time.time() - t0:.0f}s)", flush=True)
-    names = ["s_C1"] + [f"ce:{c}" for c in ces] + feature_names(groups)
+    names = ["s_C1"] + [f"ce:{c}" for c in ces] + (["ce_short"] if mixed else []) + feature_names(groups)
 
     half = halves(len(vg))
     ks = (1, 10, 30)
@@ -282,7 +304,7 @@ def main():
     # the #31 stack itself: fitted on V1 only (C1 without the route bonus), applied with the bonus
     sc31 = {k: np.zeros(vI.shape) for k in base}
     for tr in (half, ~half):
-        w31 = fit(np.concatenate([np.concatenate([feats["V1"][..., :1], np.stack(vC, -1)], -1)[tr]]), vr[tr])
+        w31 = fit(np.concatenate([np.concatenate([feats["V1"][..., :1], vCB], -1)[tr]]), vr[tr])
         for k in base:
             sc31[k][~tr] = base[k][~tr] @ w31
     table["stack_31_as_is"] = {k: summarize(gold_ranks(rerank(vI, sc31[k]), vg), ks) for k in base}
@@ -292,7 +314,7 @@ def main():
     w_all = fit(np.concatenate(list(feats.values())), np.concatenate(list(rs.values())))
     weights = dict(zip(names, [round(float(x), 4) for x in w_all]))
     print(f"[{args.tag}] weights (all val): {weights}", flush=True)
-    config = {"cross_encoders": ces, "feature_groups": sorted(groups), "dense": DENSE, "alpha": ALPHA, "route_knots": ROUTE_KNOTS, "gap_edges_years": GAP_EDGES,
+    config = {"cross_encoders": ces, "feature_groups": sorted(groups), "r2r": args.r2r if "r2r" in groups else None, "dense": DENSE, "alpha": ALPHA, "route_knots": ROUTE_KNOTS, "gap_edges_years": GAP_EDGES,
               "l2": L2, "features": names, "val_candidates": "C1 top-100 (cross-encoder lists)",
               "scenarios": "V1 + V2* (equal weight)", "folds": "src.stack.cross_fit halves (seed 42)"}
     if args.val_only:
@@ -300,13 +322,9 @@ def main():
         return
 
     # ---------------- test: all 20k train items carry their 5 reviews; the #31 lists (C2 top-100)
-    ces_t = [np.load(RESULTS_DIR / "cands" / f"{c}_test.npz") for c in ces]
-    qids = ces_t[0]["query_ids"].tolist()
-    assert qids == ws.test_qids
-    tI = ces_t[0]["item_idx"].astype(np.int64)
-    for c, d in zip(ces, ces_t):
-        assert (d["item_idx"] == tI).all(), c
-    tC = [d["ce"].astype(np.float64) for d in ces_t]
+    qids = ws.test_qids
+    tI, tC, mixed_t = load_ces(ces, "test", qids)
+    assert mixed_t == mixed, "val and test cross-encoder depths differ"
     dt_idx, dt_z = load_dense(DENSE, "test", qids, False)
     fz = Fuser(ws, item_review_docs(ws, lambda p: all5))
     s1, zr = route_components(fz, ws.R_test, dt_idx, dt_z, ws.R_test, N_REVIEWS, tI)
@@ -315,10 +333,10 @@ def main():
     gap, rgap = gaps(qt, qr, it, ir, tI)
     zdr = dense_route("test", qids, tI) if "dr" in groups else None
     tmin = min_gap(query_times(test, all5), iall, tI) if "tmin" in groups else None
-    rr = r2r_scores("test", qids, tI) if "r2r" in groups else None
+    rr = r2r_scores(args.r2r, "test", qids, tI) if "r2r" in groups else None
     if rr is not None:
         assert (np.isnan(rr) == np.isnan(zr)).all(), "test: R2 and route disagree on which items carry reviews"
-    Ft = np.concatenate([s1[..., None], np.stack(tC, -1), route_features(zr, gap, rgap, groups, zdr, tmin, rr)], -1)
+    Ft = np.concatenate([s1[..., None], ce_block(tC, mixed), route_features(zr, gap, rgap, groups, zdr, tmin, rr)], -1)
     stacked = Ft @ w_all
 
     # T1 as in #31: beta fitted on the val stacked scores (both scenarios)

@@ -1,0 +1,226 @@
+{
+ "exp_id": "D1v_val",
+ "time_utc": "2026-12-14T03:12:26+00:00",
+ "git": {
+  "commit": "4bc50db92bfbd5c4a6a2913496f09c4f312b9d07",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "cross_encoders": [
+   "M4k100_ce",
+   "M5k100_ce",
+   "Q1k200_ce"
+  ],
+  "feature_groups": [
+   "dr",
+   "r2r",
+   "rating",
+   "route",
+   "time",
+   "tmin"
+  ],
+  "r2r": "R2d200_r2r",
+  "dense": "B3_ft_msmarco_listwise",
+  "alpha": 0.2,
+  "route_knots": [
+   2.0,
+   3.0,
+   4.0,
+   5.0
+  ],
+  "gap_edges_years": [
+   0.5,
+   1.0,
+   2.0,
+   4.0
+  ],
+  "l2": 0.0001,
+  "features": [
+   "s_C1",
+   "ce:M4k100_ce",
+   "ce:M5k100_ce",
+   "ce:Q1k200_ce",
+   "ce_short",
+   "has",
+   "route_hinge_2",
+   "route_hinge_3",
+   "route_hinge_4",
+   "route_hinge_5",
+   "gap_0.5_1",
+   "gap_1_2",
+   "gap_2_4",
+   "gap_4_inf",
+   "rating_gap",
+   "dr_hinge_3",
+   "dr_hinge_4",
+   "dr_hinge_5",
+   "tmin_0.1_0.25",
+   "tmin_0.25_0.5",
+   "tmin_0.5_1",
+   "tmin_1_inf",
+   "r2r",
+   "r2r_gap"
+  ],
+  "val_candidates": "C1 top-100 (cross-encoder lists)",
+  "scenarios": "V1 + V2* (equal weight)",
+  "folds": "src.stack.cross_fit halves (seed 42)"
+ },
+ "metrics": {
+  "val": {
+   "baseline_31_features": {
+    "w_folds": [
+     [
+      0.4579,
+      0.0816,
+      0.1755,
+      0.5106,
+      -3.347
+     ],
+     [
+      0.5888,
+      0.1159,
+      0.0985,
+      0.5198,
+      -2.1482
+     ]
+    ],
+    "V1": {
+     "recall@1": 0.436,
+     "recall@10": 0.7565,
+     "recall@30": 0.868,
+     "mrr@10": 0.5327,
+     "n": 2000
+    },
+    "V2s": {
+     "recall@1": 0.464,
+     "recall@10": 0.771,
+     "recall@30": 0.874,
+     "mrr@10": 0.558,
+     "n": 2000
+    },
+    "mean_recall@10": 0.7637
+   },
+   "route_stack": {
+    "w_folds": [
+     [
+      0.5228,
+      0.0886,
+      0.1483,
+      0.4999,
+      -3.0821,
+      3.2727,
+      -0.9342,
+      0.9123,
+      -0.0113,
+      0.1193,
+      -0.8862,
+      -1.6876,
+      -2.4786,
+      -3.6164,
+      0.0924,
+      -0.278,
+      0.1822,
+      -0.0852,
+      0.259,
+      0.6332,
+      0.2844,
+      -0.6277,
+      -0.1592,
+      0.6463
+     ],
+     [
+      0.693,
+      0.1153,
+      0.0905,
+      0.5075,
+      -1.9752,
+      3.395,
+      -1.0963,
+      0.8571,
+      -0.1674,
+      0.5604,
+      -0.8881,
+      -1.5283,
+      -2.4051,
+      -2.9685,
+      0.1206,
+      -0.162,
+      0.1611,
+      0.2629,
+      0.2677,
+      0.4344,
+      0.3162,
+      -1.28,
+      -0.1347,
+      0.6528
+     ]
+    ],
+    "V1": {
+     "recall@1": 0.438,
+     "recall@10": 0.77,
+     "recall@30": 0.881,
+     "mrr@10": 0.5401,
+     "n": 2000
+    },
+    "V2s": {
+     "recall@1": 0.5555,
+     "recall@10": 0.8385,
+     "recall@30": 0.9,
+     "mrr@10": 0.6462,
+     "n": 2000
+    },
+    "mean_recall@10": 0.8043
+   },
+   "stack_31_as_is": {
+    "V1": {
+     "recall@1": 0.4325,
+     "recall@10": 0.7555,
+     "recall@30": 0.866,
+     "mrr@10": 0.5303,
+     "n": 2000
+    },
+    "V2s": {
+     "recall@1": 0.471,
+     "recall@10": 0.7715,
+     "recall@30": 0.8735,
+     "mrr@10": 0.5626,
+     "n": 2000
+    },
+    "mean_recall@10": 0.7635
+   }
+  },
+  "weights": {
+   "s_C1": 0.6054,
+   "ce:M4k100_ce": 0.0991,
+   "ce:M5k100_ce": 0.1206,
+   "ce:Q1k200_ce": 0.504,
+   "ce_short": -2.4764,
+   "has": 3.3359,
+   "route_hinge_2": -1.0281,
+   "route_hinge_3": 0.8948,
+   "route_hinge_4": -0.0609,
+   "route_hinge_5": 0.3091,
+   "gap_0.5_1": -0.8894,
+   "gap_1_2": -1.6047,
+   "gap_2_4": -2.445,
+   "gap_4_inf": -3.2883,
+   "rating_gap": 0.1055,
+   "dr_hinge_3": -0.2243,
+   "dr_hinge_4": 0.1852,
+   "dr_hinge_5": 0.0564,
+   "tmin_0.1_0.25": 0.2619,
+   "tmin_0.25_0.5": 0.525,
+   "tmin_0.5_1": 0.3094,
+   "tmin_1_inf": -0.9473,
+   "r2r": -0.1432,
+   "r2r_gap": 0.6426
+  }
+ },
+ "runtime_sec": 25.9
+}

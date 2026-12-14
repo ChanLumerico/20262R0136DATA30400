@@ -43,8 +43,16 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 30 | `M4k100_test_C2_ce_ltr.csv` | #29에서 T1을 뺀 stack만 (ablation). 기대 약 0.768 | 0.706♯ | **0.76674** | [29](subs/29_M4k100_depth100.md) |
 | 31 | `M5_test_C2_ce_ltr_csls_sinkhorn.csv` | #29의 stack에 bert-large cross-encoder(M5, 2 epoch)의 점수를 세 번째 feature로 더하고 그 위에 T1 (main). Test 채점은 실행 전에 정한 val 기준(+0.005)을 넘어서 진행. 기대 약 0.784 | 0.719 / 0.7165♯ | **0.78648** | [31](subs/31_M5_bert_large.md) |
 | 32 | `M5_test_C2_ce_ltr.csv` | #31에서 T1을 뺀 stack만 (ablation). 기대 약 0.779 | 0.719♯ | **0.77691** | [31](subs/31_M5_bert_large.md) |
-| 35 | `R1_test_route_ltr_csls_sinkhorn.csv` | #31의 후보와 cross-encoder는 그대로 두고, stack에 train review 경로(학습한 구간 선형 항)와 **리뷰 시각**·평점 차이 feature를 더함. 학습은 정답에 리뷰가 없는/있는 val scenario를 반씩 섞어서, 그 위에 T1 (main). 기대 약 0.820 | 0.7592※ | **0.81256** (best) | [35](subs/35_R1_route_stack.md) |
+| 35 | `R1_test_route_ltr_csls_sinkhorn.csv` | #31의 후보와 cross-encoder는 그대로 두고, stack에 train review 경로(학습한 구간 선형 항)와 **리뷰 시각**·평점 차이 feature를 더함. 학습은 정답에 리뷰가 없는/있는 val scenario를 반씩 섞어서, 그 위에 T1 (main). 기대 약 0.820 | 0.7592※ | **0.81256** | [35](subs/35_R1_route_stack.md) |
 | 36 | `R1_test_route_ltr.csv` | #35에서 T1을 뺀 stack만 (ablation). 기대 약 0.810 | 0.7592※ | **0.80209** | [35](subs/35_R1_route_stack.md) |
+| 37 | `R3_test_route_ltr_csls_sinkhorn.csv` | #35에 리뷰끼리 비교하는 cross-encoder(R2, msmarco-bert-base를 같은 상품 리뷰 쌍으로 학습)의 점수 두 개를 stack feature로 더함, 그 위에 T1. 기대 약 0.816 | 0.7648※ | **0.81589** | [37](subs/37_R3_r2r_feature.md) |
+| 37b | `R3_test_route_ltr.csv` | #37에서 T1을 뺀 stack만 (ablation) | 0.7648※ | **0.80330** | [37](subs/37_R3_r2r_feature.md) |
+| 38 | `R4_test_route_ltr_csls_sinkhorn.csv` | #37의 stack에 fine-tune한 Qwen3-Reranker-0.6B(Q1)를 네 번째 cross-encoder로 더함(test top-100 전부 채점), 그 위에 T1. 기대 약 0.842 | 0.7983※ | **0.84248** | [38](subs/38_R4_qwen_route_stack.md) |
+| 38b | `R4_test_route_ltr.csv` | #38에서 T1을 뺀 stack만 (ablation). 기대 약 0.831 | 0.7983※ | **0.83492** | [38](subs/38_R4_qwen_route_stack.md) |
+| 39 | `D1_test_route_ltr_csls_sinkhorn.csv` | #38의 후보 목록을 100개에서 200개로 늘림(101–200위는 Q1과 R2만 채점, M4·M5 점수 없음을 feature로 표시), 그 위에 T1. 실행 전에 정한 val 기준(+0.005)을 넘어 채택. 기대 #38 + 0.0045 | 0.8043※ | **0.85003** (best) | [39](subs/39_D_depth200.md) |
+| 39b | `D1_test_route_ltr.csv` | #39에서 T1을 뺀 stack만 (ablation). 기대 #38b + 0.0045 | 0.8043※ | **0.84187** | [39](subs/39_D_depth200.md) |
+| 40 | `U1_test_route_ltr_csls_sinkhorn.csv` | #39의 200개 목록에 1단계에서 빠진 dense(B3) top-100 후보 30개를 더함(Q1, R2로 채점), 그 위에 T1. 실행 전에 정한 val 기준(D 대비 +0.005)을 넘어 채택. 기대 약 0.858 | 0.8120※ | pending | [40](subs/40_U_dense_union.md) |
+| 40b | `U1_test_route_ltr.csv` | #40에서 T1을 뺀 stack만 (ablation). 기대 약 0.850 | 0.8120※ | pending | [40](subs/40_U_dense_union.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
@@ -54,7 +62,7 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 ※ V1(정답에 train review 없음)과 V2\*(정답에 리뷰 3–4번이 있음, 쿼리 쪽 리뷰 feature는 0–2번만)의 2-fold R@10 평균(0.7225 / 0.7960). 같은 기준에서 #31 stack은 0.7193이다. 노트 35 참조.
 § B3all은 val 상품을 학습에 썼으므로 validation이 불가능하다. Hyperparameter는 B3로 검증한 값을 그대로 쓴다.
 
-제출 없는 실험: [32a](subs/32a_M6_item_view.md) M6(상품 텍스트를 더 보는 bert-large; val gate는 통과했지만 test 채점 중 AWS 예산 소진), [33](subs/33_Q1_qwen_reranker.md) zero-shot Qwen3-Reranker / Qwen3-Embedding pilot(둘 다 stack 이득 없음).
+제출 없는 실험: [32a](subs/32a_M6_item_view.md) M6(상품 텍스트를 더 보는 bert-large; val gate는 통과했지만 test 채점 중 AWS 예산 소진), [33](subs/33_Q1_qwen_reranker.md)의 zero-shot Qwen3-Reranker / Qwen3-Embedding pilot(둘 다 stack 이득 없음; 같은 노트의 fine-tune한 Q1은 #38부터 쓰임).
 
 ## Figures
 
@@ -72,7 +80,7 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | ![](figures/c3_fusion.png) | C3: lexical review 경로(C2 grid), lexical + dense review route, dense review route로 대체한 경우의 V1(비용) 대 V2\*(이득) |
 | ![](figures/m3_reranker.png) | M2/M3: val에서 1단계, cross-encoder 단독, LTR stack의 recall과, 1단계 정답 순위별로 re-ranking 후 top-10에 든 비율 |
 | ![](figures/m4_training.png) | M4: cross-encoder의 epoch별 train loss와 val R@10(단독, 2-fold stack). 속이 빈 점은 M2(1-epoch schedule). Epoch는 실행 전에 고정한 규칙으로 선택 |
-| ![](figures/framework.png) | 최종 pipeline의 framework: 1단계 후보 생성(B3 dense, BM25, train-review route의 z-score fusion) → T1 → cross-encoder 2개(bert-base M4, bert-large M5) → learning-to-rank stack → T1. 각 학습 요소에 쓴 데이터 표시 |
+| ![](figures/framework.png) | 최종 pipeline의 framework: 1단계 후보 생성(B3 dense, BM25, train-review route의 z-score fusion) → T1 → cross-encoder 3개(bert-base M4, bert-large M5, Qwen3-Reranker Q1)와 train-review feature(R2 리뷰끼리 cross-encoder, 리뷰 시각·평점 차이) → learning-to-rank stack → T1. 각 학습 요소에 쓴 데이터 표시 |
 | ![](figures/kaggle_progress.png) | 단계별 best 제출의 Kaggle public Recall@10과 직전 단계 대비 이득 (pipeline 순서) |
 
 ## 현재까지의 결론

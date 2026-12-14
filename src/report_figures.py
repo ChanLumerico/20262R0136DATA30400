@@ -479,11 +479,11 @@ def fig_m4():
 
 
 def fig_framework():
-    """Framework diagram of the final pipeline (no data; the structure of src/fusion.py, transductive.py, rerank.py, stack.py)."""
+    """Framework diagram of the final pipeline (no data; the structure of src/fusion.py, transductive.py, rerank.py, r2r.py, route_stack.py)."""
     from matplotlib.patches import FancyBboxPatch
-    fig, ax = plt.subplots(figsize=(9.0, 5.6))
+    fig, ax = plt.subplots(figsize=(9.0, 6.6))
     ax.set_xlim(0, 100)
-    ax.set_ylim(0, 72)
+    ax.set_ylim(0, 84)
     ax.axis("off")
     fills = {"route": (BLUE, "#e9f2fc"), "rerank": (ORANGE, "#fdeee6"), "t1": (AQUA, "#e3f6f1"), "io": (TEXT2, "#f4f4f4")}
 
@@ -506,34 +506,40 @@ def fig_framework():
         ax.plot(xs[:-1], ys[:-1], color=color, lw=1.0, ls=ls)
         arrow(points[-2], points[-1], ls=ls, color=color)
 
-    ax.text(1, 70, "Stage 1  candidate generation (every query on its own)", fontsize=8.5, color=TEXT, fontweight="bold", va="center")
-    ax.text(16, 29.5, "Stage 2  re-ranking the top candidates", fontsize=8.5, color=TEXT, fontweight="bold", va="center")
-    box(1, 46.5, 11, 12, "io", "Query", ["5 reviews of", "one product"])
+    o = 12  # stage 1 sits 12 units above stage 2
+    ax.text(1, 70 + o, "Stage 1  candidate generation (every query on its own)", fontsize=8.5, color=TEXT, fontweight="bold", va="center")
+    ax.text(1, 41.5, "Stage 2  re-ranking the top candidates", fontsize=8.5, color=TEXT, fontweight="bold", va="center")
+    box(1, 46.5 + o, 11, 12, "io", "Query", ["5 reviews of", "one product"])
     routes = [(58.5, "Dense bi-encoder (B3)", ["msmarco-bert-base-dot-v5, fine-tuned"], "trained: 18k train queries, in-batch listwise"),
               (48, "BM25 on catalog text", ["k1 = 3, b = 1, binary query terms"], None),
               (37.5, "Train-review route", ["BM25 vs. the reviews of train items"], "weight chosen with Kaggle probes")]
     for y, title, lines, note in routes:
-        box(16, y, 29, 9.5, "route", title, lines, note)
-        arrow((12, 52.5), (16, y + 4.75))
-        arrow((45, y + 4.75), (50, 52.5))
-    box(50, 45.5, 22, 14, "route", "z-score fusion", ["$z_d + 0.2\\,z_b + 0.3\\,\\max(0, z_r - 4)$", "top-100 per query"])
-    arrow((72, 52.5), (76, 52.5))
-    box(76, 45.5, 23.5, 14, "t1", "T1 re-ranking", ["CSLS, then capacity Sinkhorn", "pool: all 19,858 test queries", "keep the top-100"])
-    # top-K list -> cross-encoder (wraps to the second row); first-stage score s -> stack (dashed)
-    path([(87.75, 45.5), (87.75, 34), (14, 34), (14, 25)])
-    ax.text(73, 34.6, "top-100 candidates of every query", fontsize=6.6, color=TEXT2, ha="center", va="bottom")
-    path([(57, 45.5), (57, 25)], ls="--")
+        box(16, y + o, 29, 9.5, "route", title, lines, note)
+        arrow((12, 52.5 + o), (16, y + o + 4.75))
+        arrow((45, y + o + 4.75), (50, 52.5 + o))
+    box(50, 45.5 + o, 22, 14, "route", "z-score fusion", ["$z_d + 0.2\\,z_b + 0.3\\,\\max(0, z_r - 4)$", "top-100 per query"])
+    arrow((72, 52.5 + o), (76, 52.5 + o))
+    box(76, 45.5 + o, 23.5, 14, "t1", "T1 re-ranking", ["CSLS, then capacity Sinkhorn", "pool: all 19,858 test queries", "keep the top-100"])
+    # top-K list -> the two feature blocks; first-stage score s -> stack (dashed)
+    path([(87.75, 45.5 + o), (87.75, 46), (16, 46), (16, 38)])
+    ax.text(73, 46.6, "top-100 candidates of every query", fontsize=6.6, color=TEXT2, ha="center", va="bottom")
+    path([(57, 45.5 + o), (57, 29)], ls="--")
     ax.text(57.8, 40.5, "first-stage score s", fontsize=6.6, color=TEXT2, ha="left", va="center")
-    box(1, 9, 26, 16, "rerank", "Two cross-encoders", ["bert-base (M4, 3 epochs): logit $c_1$", "bert-large (M5, 2 epochs): logit $c_2$",
-                                                        "loss: 1 gold vs. 7 hard negatives"], "trained: 18k train queries")
-    arrow((27, 17), (33, 17))
-    box(33, 9, 27, 16, "rerank", "Learning-to-rank stack", ["$w_s\\,s + w_1 c_1 + w_2 c_2$", "conditional logit (listwise softmax)"],
-        "fitted: 2k val queries, 3 weights")
-    arrow((60, 17), (65, 17))
-    box(65, 9, 23, 16, "t1", "T1 again", ["CSLS, then capacity Sinkhorn", "on the stacked score"], "beta: MLE on val; no test labels")
-    arrow((88, 17), (90.5, 17))
-    box(90.5, 11, 9, 12, "io", "Output", ["top-10", "item ids"])
-    ax.text(1, 3.2, "Blue: per-query retrieval and fusion.  Green: transductive step (one item is the gold of at most one query).  "
+    box(1, 22, 30, 16, "rerank", "Three cross-encoders",
+        ["bert-base (M4): $c_1$,  bert-large (M5): $c_2$", "Qwen3-Reranker-0.6B (Q1): $c_3$", "loss: 1 gold vs. 7 hard negatives"],
+        "trained: 18k train queries")
+    box(1, 4, 30, 16, "rerank", "Train-review features $r$",
+        ["R2: cross-encoder, query reviews vs. the", "candidate's train reviews", "review-time gaps, rating gap, route hinges"],
+        "R2 trained: 18k train items")
+    arrow((31, 30), (36, 24.5))
+    arrow((31, 12), (36, 17.5))
+    box(36, 13, 26, 16, "rerank", "Learning-to-rank stack", ["$w_s\\,s + \\Sigma_k\\, w_k c_k + w_r^\\top r$", "conditional logit (listwise softmax)"],
+        "fitted: 2k val queries, 2 scenarios")
+    arrow((62, 21), (66, 21))
+    box(66, 13, 19, 16, "t1", "T1 again", ["CSLS, then", "capacity Sinkhorn", "on the stacked score"], "no test labels")
+    arrow((85, 21), (88.5, 21))
+    box(88.5, 15, 11, 12, "io", "Output", ["top-10", "item ids"])
+    ax.text(1, 1.2, "Blue: per-query retrieval and fusion.  Green: transductive step (one item is the gold of at most one query).  "
             "Orange: learned re-ranking.", fontsize=6.6, color=TEXT2, va="center")
     fig.savefig(FIG_DIR / "framework.png")
     plt.close(fig)
@@ -544,7 +550,10 @@ def fig_kaggle_progress():
     steps = [("A_test_bm25_nomask", "BM25"), ("B3_ft_msmarco_listwise", "dense\nbi-encoder (B3)"), ("C1_test_B3_alpha0.2", "fusion\ndense + BM25"),
              ("C2_test_B3_a0.2_w0.3_t4", "+ train-review\nroute"), ("T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn", "+ T1"),
              ("M5_test_C2_ce_ltr", "+ cross-encoders\nLTR stack"), ("M5_test_C2_ce_ltr_csls_sinkhorn", "+ T1 again"),
-             ("R1_test_route_ltr_csls_sinkhorn", "+ review route\n& review times")]
+             ("R1_test_route_ltr_csls_sinkhorn", "+ review route\n& review times"),
+             ("R3_test_route_ltr_csls_sinkhorn", "+ R2 (review vs.\nreview CE)"),
+             ("R4_test_route_ltr_csls_sinkhorn", "+ Q1 (Qwen3\nreranker)"), ("D1_test_route_ltr_csls_sinkhorn", "+ candidates\n100 \u2192 200"),
+             ("U1_test_route_ltr_csls_sinkhorn", "+ 30 dense\ncandidates")]
     pts = []
     for exp, label in steps:
         if (RESULTS_DIR / f"{exp}.json").exists():
@@ -553,10 +562,10 @@ def fig_kaggle_progress():
                 pts.append((label, k))
     if len(pts) < 2:
         return
-    fig, ax = plt.subplots(figsize=(7.6, 3.3))
+    fig, ax = plt.subplots(figsize=(11.6, 3.4))
     x = np.arange(len(pts))
     ys = np.array([k for _, k in pts]) * 100
-    colors = [GRAY] + [BLUE] * 3 + [AQUA] + [ORANGE] + [AQUA] + [ORANGE]
+    colors = [GRAY] + [BLUE] * 3 + [AQUA] + [ORANGE] + [AQUA] + [ORANGE] * 5
     ax.bar(x, ys, width=0.62, color=colors[:len(pts)], edgecolor="white", linewidth=1)
     for i, y in enumerate(ys):
         ax.text(i, y + 0.8, f"{y / 100:.3f}", ha="center", va="bottom", fontsize=7.5, color=TEXT)

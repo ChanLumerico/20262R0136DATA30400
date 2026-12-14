@@ -1,0 +1,161 @@
+{
+ "exp_id": "U1_test_route_ltr",
+ "time_utc": "2026-12-14T05:05:46+00:00",
+ "git": {
+  "commit": "4bc50db92bfbd5c4a6a2913496f09c4f312b9d07",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "cross_encoders": [
+   "M4k100_ce",
+   "M5k100_ce",
+   "Q1u230_ce"
+  ],
+  "feature_groups": [
+   "dr",
+   "r2r",
+   "rating",
+   "route",
+   "time",
+   "tmin"
+  ],
+  "r2r": "R2u230_r2r",
+  "dense": "B3_ft_msmarco_listwise",
+  "alpha": 0.2,
+  "route_knots": [
+   2.0,
+   3.0,
+   4.0,
+   5.0
+  ],
+  "gap_edges_years": [
+   0.5,
+   1.0,
+   2.0,
+   4.0
+  ],
+  "l2": 0.0001,
+  "features": [
+   "s_C1",
+   "ce:M4k100_ce",
+   "ce:M5k100_ce",
+   "ce:Q1u230_ce",
+   "ce_short",
+   "has",
+   "route_hinge_2",
+   "route_hinge_3",
+   "route_hinge_4",
+   "route_hinge_5",
+   "gap_0.5_1",
+   "gap_1_2",
+   "gap_2_4",
+   "gap_4_inf",
+   "rating_gap",
+   "dr_hinge_3",
+   "dr_hinge_4",
+   "dr_hinge_5",
+   "tmin_0.1_0.25",
+   "tmin_0.25_0.5",
+   "tmin_0.5_1",
+   "tmin_1_inf",
+   "r2r",
+   "r2r_gap"
+  ],
+  "val_candidates": "C1 top-100 (cross-encoder lists)",
+  "scenarios": "V1 + V2* (equal weight)",
+  "folds": "src.stack.cross_fit halves (seed 42)",
+  "test_candidates": "M4k100_ce_test lists (#31, C2 top-100)",
+  "beta": 1.0041,
+  "beta_csls": 0.5303,
+  "method": "ltr",
+  "source": "U1"
+ },
+ "metrics": {
+  "val_route_stack": {
+   "w_folds": [
+    [
+     0.5187,
+     0.0758,
+     0.1393,
+     0.5238,
+     -2.5847,
+     3.4232,
+     -0.9459,
+     0.9733,
+     -0.1329,
+     0.1864,
+     -0.9183,
+     -1.7159,
+     -2.4939,
+     -3.4519,
+     0.0778,
+     -0.2731,
+     0.242,
+     -0.1524,
+     0.2727,
+     0.6256,
+     0.2515,
+     -0.7163,
+     -0.1972,
+     0.7142
+    ],
+    [
+     0.6948,
+     0.1155,
+     0.076,
+     0.517,
+     -1.8528,
+     3.4697,
+     -1.0557,
+     0.9162,
+     -0.3643,
+     0.6572,
+     -0.9158,
+     -1.5545,
+     -2.3995,
+     -3.0252,
+     0.1271,
+     -0.1726,
+     0.1662,
+     0.2713,
+     0.2761,
+     0.4361,
+     0.3079,
+     -1.2488,
+     -0.164,
+     0.701
+    ]
+   ],
+   "V1": {
+    "recall@1": 0.4375,
+    "recall@10": 0.774,
+    "recall@30": 0.889,
+    "mrr@10": 0.5403,
+    "n": 2000
+   },
+   "V2s": {
+    "recall@1": 0.5615,
+    "recall@10": 0.85,
+    "recall@30": 0.9165,
+    "mrr@10": 0.6529,
+    "n": 2000
+   },
+   "mean_recall@10": 0.812
+  },
+  "kaggle_public_recall@10": null
+ },
+ "submission": "submissions/U1_test_route_ltr.csv",
+ "diagnostics": {
+  "submission": "submissions/U1_test_route_ltr.csv",
+  "top1_train_item_share": 0.5262,
+  "top1_train_time_gap_le_1y": 0.8269,
+  "top1_same": 0.5706,
+  "top10_overlap": 0.6169
+ }
+}
