@@ -553,7 +553,8 @@ def fig_kaggle_progress():
              ("R1_test_route_ltr_csls_sinkhorn", "+ review route\n& review times"),
              ("R3_test_route_ltr_csls_sinkhorn", "+ R2 (review vs.\nreview CE)"),
              ("R4_test_route_ltr_csls_sinkhorn", "+ Q1 (Qwen3\nreranker)"), ("D1_test_route_ltr_csls_sinkhorn", "+ candidates\n100 \u2192 200"),
-             ("U1_test_route_ltr_csls_sinkhorn", "+ 30 dense\ncandidates")]
+             ("U1_test_route_ltr_csls_sinkhorn", "+ 30 dense\ncandidates"),
+             ("G1_test_route_ltr_csls_sinkhorn", "+ regime gate\n(two stacks)")]
     pts = []
     for exp, label in steps:
         if (RESULTS_DIR / f"{exp}.json").exists():
@@ -562,10 +563,10 @@ def fig_kaggle_progress():
                 pts.append((label, k))
     if len(pts) < 2:
         return
-    fig, ax = plt.subplots(figsize=(11.6, 3.4))
+    fig, ax = plt.subplots(figsize=(12.4, 3.4))
     x = np.arange(len(pts))
     ys = np.array([k for _, k in pts]) * 100
-    colors = [GRAY] + [BLUE] * 3 + [AQUA] + [ORANGE] + [AQUA] + [ORANGE] * 5
+    colors = [GRAY] + [BLUE] * 3 + [AQUA] + [ORANGE] + [AQUA] + [ORANGE] * 6
     ax.bar(x, ys, width=0.62, color=colors[:len(pts)], edgecolor="white", linewidth=1)
     for i, y in enumerate(ys):
         ax.text(i, y + 0.8, f"{y / 100:.3f}", ha="center", va="bottom", fontsize=7.5, color=TEXT)

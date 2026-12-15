@@ -1,0 +1,114 @@
+{
+ "exp_id": "G1_test_route_ltr_csls_sinkhorn",
+ "time_utc": "2026-12-15T01:40:58+00:00",
+ "git": {
+  "commit": "85ccb7a057856819e53e23b711179e6b2f32ee43",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "cross_encoders": [
+   "M4k100_ce",
+   "M5k100_ce",
+   "Q1u230_ce"
+  ],
+  "feature_groups": [
+   "dr",
+   "r2r",
+   "rating",
+   "route",
+   "time",
+   "tmin"
+  ],
+  "r2r": "R2u230_r2r",
+  "dense": "B3_ft_msmarco_listwise",
+  "alpha": 0.2,
+  "route_knots": [
+   2.0,
+   3.0,
+   4.0,
+   5.0
+  ],
+  "gap_edges_years": [
+   0.5,
+   1.0,
+   2.0,
+   4.0
+  ],
+  "l2": 0.0001,
+  "features": [
+   "s_C1",
+   "ce:M4k100_ce",
+   "ce:M5k100_ce",
+   "ce:Q1u230_ce",
+   "ce_short",
+   "has",
+   "route_hinge_2",
+   "route_hinge_3",
+   "route_hinge_4",
+   "route_hinge_5",
+   "gap_0.5_1",
+   "gap_1_2",
+   "gap_2_4",
+   "gap_4_inf",
+   "rating_gap",
+   "dr_hinge_3",
+   "dr_hinge_4",
+   "dr_hinge_5",
+   "tmin_0.1_0.25",
+   "tmin_0.25_0.5",
+   "tmin_0.5_1",
+   "tmin_1_inf",
+   "r2r",
+   "r2r_gap"
+  ],
+  "val_candidates": "C1 top-100 (cross-encoder lists)",
+  "scenarios": "V1 + V2* (equal weight)",
+  "folds": "src.stack.cross_fit halves (seed 42)",
+  "regime": true,
+  "test_candidates": "M4k100_ce_test lists (#31, C2 top-100)",
+  "beta": 1.0457,
+  "beta_csls": 0.5344,
+  "method": "ltr_csls_sinkhorn",
+  "source": "G1"
+ },
+ "metrics": {
+  "val_route_stack": {
+   "gate_accuracy_heldout": [
+    0.752,
+    0.738,
+    0.741,
+    0.752
+   ],
+   "V1": {
+    "recall@1": 0.4375,
+    "recall@10": 0.7755,
+    "recall@30": 0.892,
+    "mrr@10": 0.5403,
+    "n": 2000
+   },
+   "V2s": {
+    "recall@1": 0.5635,
+    "recall@10": 0.862,
+    "recall@30": 0.919,
+    "mrr@10": 0.66,
+    "n": 2000
+   },
+   "mean_recall@10": 0.8187
+  },
+  "kaggle_public_recall@10": 0.8605
+ },
+ "submission": "submissions/G1_test_route_ltr_csls_sinkhorn.csv",
+ "diagnostics": {
+  "submission": "submissions/G1_test_route_ltr_csls_sinkhorn.csv",
+  "top1_train_item_share": 0.5516,
+  "top1_train_time_gap_le_1y": 0.8017,
+  "top1_same": 0.5455,
+  "top10_overlap": 0.5829
+ }
+}

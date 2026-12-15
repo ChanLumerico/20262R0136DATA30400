@@ -49,10 +49,12 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 37b | `R3_test_route_ltr.csv` | #37에서 T1을 뺀 stack만 (ablation) | 0.7648※ | **0.80330** | [37](subs/37_R3_r2r_feature.md) |
 | 38 | `R4_test_route_ltr_csls_sinkhorn.csv` | #37의 stack에 fine-tune한 Qwen3-Reranker-0.6B(Q1)를 네 번째 cross-encoder로 더함(test top-100 전부 채점), 그 위에 T1. 기대 약 0.842 | 0.7983※ | **0.84248** | [38](subs/38_R4_qwen_route_stack.md) |
 | 38b | `R4_test_route_ltr.csv` | #38에서 T1을 뺀 stack만 (ablation). 기대 약 0.831 | 0.7983※ | **0.83492** | [38](subs/38_R4_qwen_route_stack.md) |
-| 39 | `D1_test_route_ltr_csls_sinkhorn.csv` | #38의 후보 목록을 100개에서 200개로 늘림(101–200위는 Q1과 R2만 채점, M4·M5 점수 없음을 feature로 표시), 그 위에 T1. 실행 전에 정한 val 기준(+0.005)을 넘어 채택. 기대 #38 + 0.0045 | 0.8043※ | **0.85003** (best) | [39](subs/39_D_depth200.md) |
+| 39 | `D1_test_route_ltr_csls_sinkhorn.csv` | #38의 후보 목록을 100개에서 200개로 늘림(101–200위는 Q1과 R2만 채점, M4·M5 점수 없음을 feature로 표시), 그 위에 T1. 실행 전에 정한 val 기준(+0.005)을 넘어 채택. 기대 #38 + 0.0045 | 0.8043※ | **0.85003** | [39](subs/39_D_depth200.md) |
 | 39b | `D1_test_route_ltr.csv` | #39에서 T1을 뺀 stack만 (ablation). 기대 #38b + 0.0045 | 0.8043※ | **0.84187** | [39](subs/39_D_depth200.md) |
-| 40 | `U1_test_route_ltr_csls_sinkhorn.csv` | #39의 200개 목록에 1단계에서 빠진 dense(B3) top-100 후보 30개를 더함(Q1, R2로 채점), 그 위에 T1. 실행 전에 정한 val 기준(D 대비 +0.005)을 넘어 채택. 기대 약 0.858 | 0.8120※ | pending | [40](subs/40_U_dense_union.md) |
-| 40b | `U1_test_route_ltr.csv` | #40에서 T1을 뺀 stack만 (ablation). 기대 약 0.850 | 0.8120※ | pending | [40](subs/40_U_dense_union.md) |
+| 40 | `U1_test_route_ltr_csls_sinkhorn.csv` | #39의 200개 목록에 1단계에서 빠진 dense(B3) top-100 후보 30개를 더함(Q1, R2로 채점), 그 위에 T1. 실행 전에 정한 val 기준(D 대비 +0.005)을 넘어 채택. 기대 약 0.858 | 0.8120※ | **0.85406** | [40](subs/40_U_dense_union.md) |
+| 40b | `U1_test_route_ltr.csv` | #40에서 T1을 뺀 stack만 (ablation). 기대 약 0.850 | 0.8120※ | **0.84399** | [40](subs/40_U_dense_union.md) |
+| 41 | `G1_test_route_ltr_csls_sinkhorn.csv` | #40의 하나의 stack을 둘로 나눔: 정답이 train 상품일 때(리뷰 있는 후보만)와 아닐 때(리뷰 없는 후보만)의 stack을, query마다 "정답이 train 상품일 확률"을 추정하는 gate로 섞음. 그 위에 T1. 기대 #40 + 0.006 | 0.8187※ | **0.86050** (best) | [41](subs/41_G_regime_gate.md) |
+| 41b | `G1_test_route_ltr.csv` | #41에서 T1을 뺀 stack만 (ablation). 기대 #40b + 0.006 | 0.8187※ | **0.85114** | [41](subs/41_G_regime_gate.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.

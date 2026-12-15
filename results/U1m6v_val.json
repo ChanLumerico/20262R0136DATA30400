@@ -1,0 +1,233 @@
+{
+ "exp_id": "U1m6v_val",
+ "time_utc": "2026-12-14T11:51:07+00:00",
+ "git": {
+  "commit": "85ccb7a057856819e53e23b711179e6b2f32ee43",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "cross_encoders": [
+   "M4k100_ce",
+   "M5k100_ce",
+   "M6_ce",
+   "Q1u230_ce"
+  ],
+  "feature_groups": [
+   "dr",
+   "r2r",
+   "rating",
+   "route",
+   "time",
+   "tmin"
+  ],
+  "r2r": "R2u230_r2r",
+  "dense": "B3_ft_msmarco_listwise",
+  "alpha": 0.2,
+  "route_knots": [
+   2.0,
+   3.0,
+   4.0,
+   5.0
+  ],
+  "gap_edges_years": [
+   0.5,
+   1.0,
+   2.0,
+   4.0
+  ],
+  "l2": 0.0001,
+  "features": [
+   "s_C1",
+   "ce:M4k100_ce",
+   "ce:M5k100_ce",
+   "ce:M6_ce",
+   "ce:Q1u230_ce",
+   "ce_short",
+   "has",
+   "route_hinge_2",
+   "route_hinge_3",
+   "route_hinge_4",
+   "route_hinge_5",
+   "gap_0.5_1",
+   "gap_1_2",
+   "gap_2_4",
+   "gap_4_inf",
+   "rating_gap",
+   "dr_hinge_3",
+   "dr_hinge_4",
+   "dr_hinge_5",
+   "tmin_0.1_0.25",
+   "tmin_0.25_0.5",
+   "tmin_0.5_1",
+   "tmin_1_inf",
+   "r2r",
+   "r2r_gap"
+  ],
+  "val_candidates": "C1 top-100 (cross-encoder lists)",
+  "scenarios": "V1 + V2* (equal weight)",
+  "folds": "src.stack.cross_fit halves (seed 42)"
+ },
+ "metrics": {
+  "val": {
+   "baseline_31_features": {
+    "w_folds": [
+     [
+      0.4443,
+      0.0547,
+      0.0778,
+      0.1391,
+      0.5257,
+      -3.2062
+     ],
+     [
+      0.5785,
+      0.0939,
+      -0.0036,
+      0.1482,
+      0.5206,
+      -2.4471
+     ]
+    ],
+    "V1": {
+     "recall@1": 0.4355,
+     "recall@10": 0.759,
+     "recall@30": 0.8745,
+     "mrr@10": 0.5346,
+     "n": 2000
+    },
+    "V2s": {
+     "recall@1": 0.4605,
+     "recall@10": 0.775,
+     "recall@30": 0.881,
+     "mrr@10": 0.558,
+     "n": 2000
+    },
+    "mean_recall@10": 0.767
+   },
+   "route_stack": {
+    "w_folds": [
+     [
+      0.4963,
+      0.0592,
+      0.0372,
+      0.1609,
+      0.5146,
+      -3.0288,
+      3.4444,
+      -0.9389,
+      0.9462,
+      -0.1036,
+      0.176,
+      -0.921,
+      -1.7265,
+      -2.4993,
+      -3.4543,
+      0.0746,
+      -0.2836,
+      0.2635,
+      -0.1673,
+      0.2709,
+      0.632,
+      0.2629,
+      -0.7276,
+      -0.2046,
+      0.7221
+     ],
+     [
+      0.6798,
+      0.0911,
+      -0.0112,
+      0.1468,
+      0.5098,
+      -2.2605,
+      3.4616,
+      -1.0619,
+      0.9107,
+      -0.3469,
+      0.646,
+      -0.913,
+      -1.5482,
+      -2.4042,
+      -3.0406,
+      0.1314,
+      -0.1495,
+      0.1239,
+      0.3149,
+      0.2764,
+      0.4353,
+      0.3078,
+      -1.2459,
+      -0.1656,
+      0.7006
+     ]
+    ],
+    "V1": {
+     "recall@1": 0.4375,
+     "recall@10": 0.7805,
+     "recall@30": 0.887,
+     "mrr@10": 0.5424,
+     "n": 2000
+    },
+    "V2s": {
+     "recall@1": 0.5625,
+     "recall@10": 0.8475,
+     "recall@30": 0.9165,
+     "mrr@10": 0.6534,
+     "n": 2000
+    },
+    "mean_recall@10": 0.814
+   },
+   "stack_31_as_is": {
+    "V1": {
+     "recall@1": 0.432,
+     "recall@10": 0.761,
+     "recall@30": 0.873,
+     "mrr@10": 0.5323,
+     "n": 2000
+    },
+    "V2s": {
+     "recall@1": 0.4635,
+     "recall@10": 0.778,
+     "recall@30": 0.883,
+     "mrr@10": 0.5612,
+     "n": 2000
+    },
+    "mean_recall@10": 0.7695
+   }
+  },
+  "weights": {
+   "s_C1": 0.5859,
+   "ce:M4k100_ce": 0.0727,
+   "ce:M5k100_ce": 0.0144,
+   "ce:M6_ce": 0.1538,
+   "ce:Q1u230_ce": 0.512,
+   "ce_short": -2.6352,
+   "has": 3.4529,
+   "route_hinge_2": -1.0078,
+   "route_hinge_3": 0.9308,
+   "route_hinge_4": -0.1931,
+   "route_hinge_5": 0.3785,
+   "gap_0.5_1": -0.9197,
+   "gap_1_2": -1.6342,
+   "gap_2_4": -2.4564,
+   "gap_4_inf": -3.2466,
+   "rating_gap": 0.1026,
+   "dr_hinge_3": -0.2204,
+   "dr_hinge_4": 0.204,
+   "dr_hinge_5": 0.0481,
+   "tmin_0.1_0.25": 0.2731,
+   "tmin_0.25_0.5": 0.5223,
+   "tmin_0.5_1": 0.2949,
+   "tmin_1_inf": -0.9853,
+   "r2r": -0.1817,
+   "r2r_gap": 0.7057
+  }
+ },
+ "runtime_sec": 30.6
+}

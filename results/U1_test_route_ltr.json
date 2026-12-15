@@ -148,7 +148,7 @@
    },
    "mean_recall@10": 0.812
   },
-  "kaggle_public_recall@10": null
+  "kaggle_public_recall@10": 0.84399
  },
  "submission": "submissions/U1_test_route_ltr.csv",
  "diagnostics": {

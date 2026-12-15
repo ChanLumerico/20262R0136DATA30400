@@ -37,6 +37,11 @@ Validation: 2-fold cross-fitting by query (both scenario copies of a query in th
 src.stack.cross_fit). Baseline: the #31 features (s with the heuristic route bonus, c_k) fitted in the same way.
 Test: the weights fitted on all 4,000 instances, then T1 (CSLS -> capacity Sinkhorn) as in #31.
 Usage: python -m src.route_stack --ce M4k100_ce,M5k100_ce --tag R1
+
+Experiment G (--regime, note 41): the single stack gives every candidate with train reviews the same bonus, which is
+right when the gold is a train item and wrong otherwise. --regime splits P(d|q) into the two cases: expert A ranks the
+candidates with train reviews (fitted on V2*), expert B those without (fitted on V1), and a logistic gate pi(q) estimates
+P(the gold carries train reviews | q) from five query-level inputs (V1 = 0, V2* = 1). Score: log P(d|q); then T1.
 """
 import argparse
 import json
@@ -88,7 +93,7 @@ def bins(x, has, edges):
     return [(has & (x >= lo) & (x < h)).astype(np.float64) for lo, h in zip(edges, hi)]
 
 
-def route_features(zr, gap, rgap, groups, zdr=None, tmin=None, r2r=None) -> np.ndarray:
+def route_features(zr, gap, rgap, groups, zdr=None, tmin=None, r2r=None, q1r=None) -> np.ndarray:
     has = ~np.isnan(zr)
     z = np.where(has, zr, 0.0)
     f = [has.astype(np.float64)] + [np.where(has, np.maximum(z - t, 0.0), 0.0) for t in ROUTE_KNOTS]
@@ -104,6 +109,11 @@ def route_features(zr, gap, rgap, groups, zdr=None, tmin=None, r2r=None) -> np.n
         top = np.where(hr, r2r, -np.inf).max(1, keepdims=True)
         top = np.where(np.isfinite(top), top, 0.0)
         f += [np.where(hr, r2r, 0.0), np.where(hr, np.nan_to_num(r2r) - top, 0.0)]
+    if "q1r" in groups:  # NaN: not among the query's top-K candidates with train reviews (src.r2q, note 42)
+        sq = ~np.isnan(q1r)
+        top = np.where(sq, q1r, -np.inf).max(1, keepdims=True)
+        top = np.where(np.isfinite(top), top, 0.0)
+        f += [sq.astype(np.float64), np.where(sq, q1r, 0.0), np.where(sq, np.nan_to_num(q1r) - top, 0.0)]
     return np.stack(f, -1)
 
 
@@ -115,6 +125,8 @@ def feature_names(groups) -> list:
         names += [f"tmin_{lo:g}_{hi:g}" for lo, hi in zip(TMIN_EDGES, TMIN_EDGES[1:] + (np.inf,))]
     if "r2r" in groups:
         names += ["r2r", "r2r_gap"]
+    if "q1r" in groups:
+        names += ["q1r_scored", "q1r", "q1r_gap"]
     return names
 
 
@@ -144,13 +156,14 @@ def ce_block(C: list, mixed: bool) -> np.ndarray:
     return X
 
 
-def r2r_scores(exp: str, split: str, qids: list, cands: np.ndarray) -> np.ndarray:
-    """R2 logits of every candidate (NaN: no reviews), from results/cands/<exp>_{split}.npz (same lists)."""
+def r2r_scores(exp: str, split: str, qids: list, cands: np.ndarray, key: str = "r2r") -> np.ndarray:
+    """R2 logits of every candidate (NaN: no reviews), from results/cands/<exp>_{split}.npz (same lists);
+    key="q1r" reads the Q1R logits of src.r2q the same way (NaN: not scored)."""
     d = np.load(RESULTS_DIR / "cands" / f"{exp}_{split}.npz")
     pos = {q: i for i, q in enumerate(d["query_ids"].tolist())}
     rows = np.array([pos[q] for q in qids])
     assert (d["item_idx"][rows].astype(np.int64) == cands).all(), split
-    return d["r2r"][rows].astype(np.float64)
+    return d[key][rows].astype(np.float64)
 
 
 def dense_route(split: str, qids: list, cands: np.ndarray) -> np.ndarray:
@@ -206,6 +219,108 @@ def fit(F, r) -> np.ndarray:
     return minimize(nll_grad, w0, args=(F[m], r[m]), jac=True, method="L-BFGS-B").x
 
 
+# ----------------------------------------------------------------------------- experiment G: latent-regime stack (note 41)
+def fit_masked(F, r, mask) -> np.ndarray:
+    """Conditional logit over the candidates in `mask` only (the gold must be one of them)."""
+    ok = r >= 0
+    F, r, mask = F[ok], r[ok], mask[ok]
+    assert mask[np.arange(len(r)), r].all(), "the gold is outside the expert's candidate set"
+    rows = np.arange(len(r))
+
+    def f(w):
+        Z = np.where(mask, F @ w, -np.inf)
+        Z = Z - Z.max(1, keepdims=True)
+        P = np.exp(Z)
+        P /= P.sum(1, keepdims=True)
+        loss = -np.mean(np.log(P[rows, r] + 1e-300)) + L2 * w @ w
+        grad = -np.mean(F[rows, r] - np.einsum("ql,qlp->qp", P, F), 0) + 2 * L2 * w
+        return loss, grad
+
+    w0 = np.zeros(F.shape[-1])
+    w0[0] = 1.0
+    return minimize(f, w0, jac=True, method="L-BFGS-B").x
+
+
+def masked_lse(Z, mask, empty: float = -30.0) -> np.ndarray:
+    """log-sum-exp over the masked candidates of each query (`empty` if there are none)."""
+    Zm = np.where(mask, Z, -np.inf)
+    top = Zm.max(1)
+    safe = np.where(np.isfinite(top), top, 0.0)
+    s = np.log(np.exp(Zm - safe[:, None]).sum(1)) + safe
+    return np.where(mask.any(1), s, empty)
+
+
+def regime_qfeatures(F, ZA, ZB, has, i_r2r: int, i_ce: int, i_q1r: int = None) -> np.ndarray:
+    """The gate's five query-level inputs (note 41); with the q1r group a sixth, the highest Q1R logit (note 42)."""
+    hasq = has.any(1)
+    x = [masked_lse(ZA, has), masked_lse(ZB, ~has),
+         np.where(hasq, np.where(has, F[..., i_r2r], -np.inf).max(1), -10.0),
+         np.where(hasq, np.where(has, F[..., i_ce], -np.inf).max(1), -30.0) - np.where(~has, F[..., i_ce], -np.inf).max(1),
+         has.mean(1)]
+    if i_q1r is not None:  # columns: q1r_scored, q1r
+        sq = F[..., i_q1r - 1] > 0.5
+        x.append(np.where(sq.any(1), np.where(sq, F[..., i_q1r], -np.inf).max(1), -10.0))
+    return np.stack(x, 1)
+
+
+def fit_gate(X, y):
+    """Logistic regression on standardized inputs; returns (mu, sd, w) for gate_prob."""
+    mu, sd = X.mean(0), X.std(0) + 1e-9
+    Xs = np.c_[(X - mu) / sd, np.ones(len(X))]
+
+    def f(w):
+        p = 1.0 / (1.0 + np.exp(-(Xs @ w)))
+        return (-np.mean(y * np.log(p + 1e-12) + (1 - y) * np.log(1 - p + 1e-12)) + 1e-3 * w @ w,
+                Xs.T @ (p - y) / len(y) + 2e-3 * w)
+
+    return mu, sd, minimize(f, np.zeros(Xs.shape[1]), jac=True, method="L-BFGS-B").x
+
+
+def gate_prob(g, X) -> np.ndarray:
+    mu, sd, w = g
+    return np.clip(1.0 / (1.0 + np.exp(-(np.c_[(X - mu) / sd, np.ones(len(X))] @ w))), 1e-6, 1 - 1e-6)
+
+
+class RegimeStack:
+    """P(d|q) = pi(q) P_A(d|q) + (1 - pi(q)) P_B(d|q): expert A over the candidates with train reviews (fitted on V2*),
+    expert B over those without (fitted on V1), gate pi = P(the gold carries train reviews | q) (V1 = 0, V2* = 1)."""
+
+    def __init__(self, i_has: int, i_r2r: int, i_ce: int, i_q1r: int = None):
+        self.i_has, self.i_r2r, self.i_ce, self.i_q1r = i_has, i_r2r, i_ce, i_q1r
+
+    def fit(self, F1, r1, F2, r2):
+        self.wA = fit_masked(F2, r2, F2[..., self.i_has] > 0.5)
+        self.wB = fit_masked(F1, r1, F1[..., self.i_has] <= 0.5)
+        X = np.r_[self._x(F1), self._x(F2)]
+        self.gate = fit_gate(X, np.r_[np.zeros(len(F1)), np.ones(len(F2))])
+        return self
+
+    def _x(self, F):
+        has = F[..., self.i_has] > 0.5
+        return regime_qfeatures(F, F @ self.wA, F @ self.wB, has, self.i_r2r, self.i_ce, self.i_q1r)
+
+    def scores(self, F):
+        """log P(d|q) for every candidate, and the gate probability per query."""
+        has = F[..., self.i_has] > 0.5
+        ZA, ZB = F @ self.wA, F @ self.wB
+        p = gate_prob(self.gate, regime_qfeatures(F, ZA, ZB, has, self.i_r2r, self.i_ce, self.i_q1r))
+        lA = ZA - masked_lse(ZA, has)[:, None]
+        lB = ZB - masked_lse(ZB, ~has)[:, None]
+        return np.where(has, np.log(p)[:, None] + lA, np.log(1 - p)[:, None] + lB), p
+
+
+def regime_cross_scores(Fs: dict, rs: dict, half: np.ndarray, idx: tuple):
+    """2-fold cross-fitted log P(d|q) per scenario (same halves as cross_scores), and the held-out gate accuracy."""
+    out = {k: np.zeros(F.shape[:2]) for k, F in Fs.items()}
+    acc = []
+    for tr in (half, ~half):
+        rg = RegimeStack(*idx).fit(Fs["V1"][tr], rs["V1"][tr], Fs["V2s"][tr], rs["V2s"][tr])
+        for k, F in Fs.items():
+            out[k][~tr], p = rg.scores(F[~tr])
+            acc.append(round(float(np.mean((p > 0.5) == (k == "V2s"))), 4))
+    return out, acc
+
+
 def halves(n: int, seed: int = 42) -> np.ndarray:
     """The two halves of src.stack.cross_fit (same permutation of the val queries)."""
     perm = np.random.default_rng(seed).permutation(n)
@@ -233,7 +348,9 @@ def main():
     ap.add_argument("--tag", default="R1")
     ap.add_argument("--val-only", action="store_true", help="stop after the validation table")
     ap.add_argument("--r2r", default=R2R_EXP, help="R2 scores for the r2r features: results/cands/<id>_{V1,V2s,test}.npz")
-    ap.add_argument("--features", default="route,time,rating", help="feature groups: route,time,rating[,dr][,tmin][,r2r]")
+    ap.add_argument("--q1r", default="Q1R_r2q", help="Q1R scores for the q1r features: results/cands/<id>_{V1,V2s,test}.npz (src.r2q)")
+    ap.add_argument("--features", default="route,time,rating", help="feature groups: route,time,rating[,dr][,tmin][,r2r][,q1r]")
+    ap.add_argument("--regime", action="store_true", help="experiment G (note 41): latent-regime stack with a query-level gate")
     args = ap.parse_args()
     t0 = time.time()
     ces, groups = args.ce.split(","), set(args.features.split(","))
@@ -282,7 +399,10 @@ def main():
         rr = r2r_scores(args.r2r, name, ws.val_qids, vI) if "r2r" in groups else None
         if rr is not None:
             assert (np.isnan(rr) == np.isnan(zr)).all(), f"{name}: R2 and route disagree on which items carry reviews"
-        feats[name] = np.concatenate([s1[..., None], vCB, route_features(zr, gap, rgap, groups, zdr, tmin, rr)], -1)
+        qq = r2r_scores(args.q1r, name, ws.val_qids, vI, "q1r") if "q1r" in groups else None
+        if qq is not None:
+            assert not (~np.isnan(qq) & np.isnan(zr)).any(), f"{name}: Q1R scored an item without train reviews"
+        feats[name] = np.concatenate([s1[..., None], vCB, route_features(zr, gap, rgap, groups, zdr, tmin, rr, qq)], -1)
         s2 = s1 + ROUTE_W * np.where(np.isnan(zr), 0.0, np.maximum(zr - ROUTE_TAU, 0.0))
         base[name] = np.concatenate([s2[..., None], vCB], -1)
         rs[name] = vr
@@ -314,9 +434,30 @@ def main():
     w_all = fit(np.concatenate(list(feats.values())), np.concatenate(list(rs.values())))
     weights = dict(zip(names, [round(float(x), 4) for x in w_all]))
     print(f"[{args.tag}] weights (all val): {weights}", flush=True)
-    config = {"cross_encoders": ces, "feature_groups": sorted(groups), "r2r": args.r2r if "r2r" in groups else None, "dense": DENSE, "alpha": ALPHA, "route_knots": ROUTE_KNOTS, "gap_edges_years": GAP_EDGES,
+    rg_all = None
+    if args.regime:
+        assert "r2r" in groups, "--regime uses the R2 feature in its gate"
+        idx = (names.index("has"), names.index("r2r"), names.index(f"ce:{ces[-1]}"), names.index("q1r") if "q1r" in groups else None)
+        sc, acc = regime_cross_scores(feats, rs, half, idx)
+        table["regime_stack"] = {"gate_accuracy_heldout": acc, **{k: summarize(gold_ranks(rerank(vI, sc[k]), vg), ks) for k in feats}}
+        r10 = [table["regime_stack"][k]["recall@10"] for k in feats]
+        table["regime_stack"]["mean_recall@10"] = round(float(np.mean(r10)), 4)
+        print(f"[{args.tag}] regime_stack: V1 {r10[0]:.4f} V2* {r10[1]:.4f} mean {np.mean(r10):.4f} (gate accuracy {acc})", flush=True)
+        np.savez_compressed(RESULTS_DIR / "cands" / f"{args.tag}_val_scores.npz", query_ids=np.array(ws.val_qids),
+                            item_idx=vI.astype(np.int32), **{k: v.astype(np.float32) for k, v in sc.items()})
+        rg_all = RegimeStack(*idx).fit(feats["V1"], rs["V1"], feats["V2s"], rs["V2s"])
+        weights = {"expert_A": dict(zip(names, [round(float(x), 4) for x in rg_all.wA])),
+                   "expert_B": dict(zip(names, [round(float(x), 4) for x in rg_all.wB])),
+                   "gate": {"inputs": ["lse_A", "lse_B", "max_r2r_with_reviews", f"max_{ces[-1]}_with_minus_without", "share_with_reviews"]
+                            + (["max_q1r"] if "q1r" in groups else []),
+                            "mu": rg_all.gate[0].round(4).tolist(), "sd": rg_all.gate[1].round(4).tolist(), "w": rg_all.gate[2].round(4).tolist()},
+                   "single_stack": weights}
+        print(f"[{args.tag}] gate weights (standardized inputs, bias last): {rg_all.gate[2].round(3).tolist()}", flush=True)
+    config = {"cross_encoders": ces, "feature_groups": sorted(groups), "r2r": args.r2r if "r2r" in groups else None,
+              "q1r": args.q1r if "q1r" in groups else None, "dense": DENSE, "alpha": ALPHA, "route_knots": ROUTE_KNOTS, "gap_edges_years": GAP_EDGES,
               "l2": L2, "features": names, "val_candidates": "C1 top-100 (cross-encoder lists)",
-              "scenarios": "V1 + V2* (equal weight)", "folds": "src.stack.cross_fit halves (seed 42)"}
+              "scenarios": "V1 + V2* (equal weight)", "folds": "src.stack.cross_fit halves (seed 42)",
+              "regime": bool(args.regime)}
     if args.val_only:
         save_result(f"{args.tag}_val", config, {"val": table, "weights": weights}, runtime_sec=round(time.time() - t0, 1))
         return
@@ -336,11 +477,22 @@ def main():
     rr = r2r_scores(args.r2r, "test", qids, tI) if "r2r" in groups else None
     if rr is not None:
         assert (np.isnan(rr) == np.isnan(zr)).all(), "test: R2 and route disagree on which items carry reviews"
-    Ft = np.concatenate([s1[..., None], ce_block(tC, mixed), route_features(zr, gap, rgap, groups, zdr, tmin, rr)], -1)
-    stacked = Ft @ w_all
+    qq = r2r_scores(args.q1r, "test", qids, tI, "q1r") if "q1r" in groups else None
+    if qq is not None:
+        assert not (~np.isnan(qq) & np.isnan(zr)).any(), "test: Q1R scored an item without train reviews"
+    Ft = np.concatenate([s1[..., None], ce_block(tC, mixed), route_features(zr, gap, rgap, groups, zdr, tmin, rr, qq)], -1)
+    if rg_all is None:
+        stacked = Ft @ w_all
+        vS = np.concatenate([F @ w_all for F in feats.values()])
+    else:
+        stacked, p_test = rg_all.scores(Ft)
+        vS = np.concatenate([rg_all.scores(F)[0] for F in feats.values()])
+        print(f"[{args.tag}] test gate: mean P(gold carries train reviews) {p_test.mean():.4f}, share > 0.5 {np.mean(p_test > 0.5):.4f}", flush=True)
+    # the stacked test scores before T1 (src.r2q picks its candidates from them, note 42)
+    np.savez_compressed(RESULTS_DIR / "cands" / f"{args.tag}_test_scores.npz", query_ids=np.array(qids),
+                        item_idx=tI.astype(np.int32), ltr=stacked.astype(np.float32))
 
     # T1 as in #31: beta fitted on the val stacked scores (both scenarios)
-    vS = np.concatenate([F @ w_all for F in feats.values()])
     vII, vgg = np.concatenate([vI, vI]), np.concatenate([vg, vg])
     beta, beta_csls = fit_beta(vS, vII, vgg), fit_beta(csls(vII, vS), vII, vgg)
     scores = {"ltr": stacked, "ltr_csls_sinkhorn": method_scores(tI, stacked, beta, beta_csls)["csls_sinkhorn"]}
@@ -369,12 +521,14 @@ def main():
     new = rerank(tI, scores["ltr_csls_sinkhorn"])
     diag["vs_31"] = {"top1_same": round(float(np.mean(new[:, 0] == ref10[:, 0])), 4),
                      "top10_overlap": round(float(np.mean([len(set(a[:TOP_K]) & set(b)) for a, b in zip(new, ref10)]) / TOP_K), 4)}
+    if rg_all is not None:
+        diag["gate"] = {"mean_p_train_regime": round(float(p_test.mean()), 4), "share_p_gt_0.5": round(float(np.mean(p_test > 0.5)), 4)}
     print(f"[{args.tag}] test diagnostics: {json.dumps(diag)}", flush=True)
     config.update({"test_candidates": f"{ces[0]}_test lists (#31, C2 top-100)", "beta": round(beta, 4), "beta_csls": round(beta_csls, 4)})
     save_result(args.tag, config, {"val": table, "weights": weights}, runtime_sec=round(time.time() - t0, 1), test_diagnostics=diag)
     for m in scores:  # one record per submission file (as src.stack); the Kaggle score is filled in by hand
         save_result(f"{args.tag}_test_route_{m}", config | {"method": m, "source": args.tag},
-                    {"val_route_stack": table["route_stack"], "kaggle_public_recall@10": None},
+                    {"val_route_stack": table["regime_stack" if args.regime else "route_stack"], "kaggle_public_recall@10": None},
                     submission=diag[m]["submission"], diagnostics=diag[m] | diag["vs_31"])
     print(f"[{args.tag}] done in {time.time() - t0:.0f}s")
 
