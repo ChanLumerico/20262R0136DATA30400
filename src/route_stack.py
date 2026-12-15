@@ -42,6 +42,10 @@ Experiment G (--regime, note 41): the single stack gives every candidate with tr
 right when the gold is a train item and wrong otherwise. --regime splits P(d|q) into the two cases: expert A ranks the
 candidates with train reviews (fitted on V2*), expert B those without (fitted on V1), and a logistic gate pi(q) estimates
 P(the gold carries train reviews | q) from five query-level inputs (V1 = 0, V2* = 1). Score: log P(d|q); then T1.
+Experiment H (--r2r-center, note 43): the R2 level of the many unrelated candidates follows the number of query reviews
+(5 in V1 and test, 3 in V2*), so the gate learned "high R2 level -> not a train item", a shortcut that test cannot use.
+--r2r-center subtracts each query's median R2 logit: the experts' rankings are unchanged, only the gate inputs move.
+Q1R (--features ...,q1r, note 42): src.r2q scores of the top-10 candidates with train reviews; failed its val rule.
 """
 import argparse
 import json
@@ -241,6 +245,14 @@ def fit_masked(F, r, mask) -> np.ndarray:
     return minimize(f, w0, jac=True, method="L-BFGS-B").x
 
 
+def center_rows(x: np.ndarray) -> np.ndarray:
+    """Subtract each query's median over its non-NaN entries (experiment H, note 43: the R2 level of the many
+    unrelated candidates follows the number of query reviews, 5 in V1 and test against 3 in V2*)."""
+    has = ~np.isnan(x)
+    med = np.array([np.median(r[h]) if h.any() else 0.0 for r, h in zip(x, has)])
+    return x - med[:, None]
+
+
 def masked_lse(Z, mask, empty: float = -30.0) -> np.ndarray:
     """log-sum-exp over the masked candidates of each query (`empty` if there are none)."""
     Zm = np.where(mask, Z, -np.inf)
@@ -351,6 +363,7 @@ def main():
     ap.add_argument("--q1r", default="Q1R_r2q", help="Q1R scores for the q1r features: results/cands/<id>_{V1,V2s,test}.npz (src.r2q)")
     ap.add_argument("--features", default="route,time,rating", help="feature groups: route,time,rating[,dr][,tmin][,r2r][,q1r]")
     ap.add_argument("--regime", action="store_true", help="experiment G (note 41): latent-regime stack with a query-level gate")
+    ap.add_argument("--r2r-center", action="store_true", help="experiment H (note 43): r2r minus the query's median R2 logit")
     args = ap.parse_args()
     t0 = time.time()
     ces, groups = args.ce.split(","), set(args.features.split(","))
@@ -399,6 +412,7 @@ def main():
         rr = r2r_scores(args.r2r, name, ws.val_qids, vI) if "r2r" in groups else None
         if rr is not None:
             assert (np.isnan(rr) == np.isnan(zr)).all(), f"{name}: R2 and route disagree on which items carry reviews"
+            rr = center_rows(rr) if args.r2r_center else rr
         qq = r2r_scores(args.q1r, name, ws.val_qids, vI, "q1r") if "q1r" in groups else None
         if qq is not None:
             assert not (~np.isnan(qq) & np.isnan(zr)).any(), f"{name}: Q1R scored an item without train reviews"
@@ -457,7 +471,7 @@ def main():
               "q1r": args.q1r if "q1r" in groups else None, "dense": DENSE, "alpha": ALPHA, "route_knots": ROUTE_KNOTS, "gap_edges_years": GAP_EDGES,
               "l2": L2, "features": names, "val_candidates": "C1 top-100 (cross-encoder lists)",
               "scenarios": "V1 + V2* (equal weight)", "folds": "src.stack.cross_fit halves (seed 42)",
-              "regime": bool(args.regime)}
+              "regime": bool(args.regime), "r2r_center": bool(args.r2r_center)}
     if args.val_only:
         save_result(f"{args.tag}_val", config, {"val": table, "weights": weights}, runtime_sec=round(time.time() - t0, 1))
         return
@@ -477,6 +491,7 @@ def main():
     rr = r2r_scores(args.r2r, "test", qids, tI) if "r2r" in groups else None
     if rr is not None:
         assert (np.isnan(rr) == np.isnan(zr)).all(), "test: R2 and route disagree on which items carry reviews"
+        rr = center_rows(rr) if args.r2r_center else rr
     qq = r2r_scores(args.q1r, "test", qids, tI, "q1r") if "q1r" in groups else None
     if qq is not None:
         assert not (~np.isnan(qq) & np.isnan(zr)).any(), "test: Q1R scored an item without train reviews"

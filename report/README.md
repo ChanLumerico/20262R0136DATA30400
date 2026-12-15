@@ -53,8 +53,10 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 39b | `D1_test_route_ltr.csv` | #39에서 T1을 뺀 stack만 (ablation). 기대 #38b + 0.0045 | 0.8043※ | **0.84187** | [39](subs/39_D_depth200.md) |
 | 40 | `U1_test_route_ltr_csls_sinkhorn.csv` | #39의 200개 목록에 1단계에서 빠진 dense(B3) top-100 후보 30개를 더함(Q1, R2로 채점), 그 위에 T1. 실행 전에 정한 val 기준(D 대비 +0.005)을 넘어 채택. 기대 약 0.858 | 0.8120※ | **0.85406** | [40](subs/40_U_dense_union.md) |
 | 40b | `U1_test_route_ltr.csv` | #40에서 T1을 뺀 stack만 (ablation). 기대 약 0.850 | 0.8120※ | **0.84399** | [40](subs/40_U_dense_union.md) |
-| 41 | `G1_test_route_ltr_csls_sinkhorn.csv` | #40의 하나의 stack을 둘로 나눔: 정답이 train 상품일 때(리뷰 있는 후보만)와 아닐 때(리뷰 없는 후보만)의 stack을, query마다 "정답이 train 상품일 확률"을 추정하는 gate로 섞음. 그 위에 T1. 기대 #40 + 0.006 | 0.8187※ | **0.86050** (best) | [41](subs/41_G_regime_gate.md) |
+| 41 | `G1_test_route_ltr_csls_sinkhorn.csv` | #40의 하나의 stack을 둘로 나눔: 정답이 train 상품일 때(리뷰 있는 후보만)와 아닐 때(리뷰 없는 후보만)의 stack을, query마다 "정답이 train 상품일 확률"을 추정하는 gate로 섞음. 그 위에 T1. 기대 #40 + 0.006 | 0.8187※ | **0.86050** | [41](subs/41_G_regime_gate.md) |
 | 41b | `G1_test_route_ltr.csv` | #41에서 T1을 뺀 stack만 (ablation). 기대 #40b + 0.006 | 0.8187※ | **0.85114** | [41](subs/41_G_regime_gate.md) |
+| 43 | `H1_test_route_ltr_csls_sinkhorn.csv` | #41의 gate가 R2 점수의 바닥 높이(query 리뷰 수를 따라감)를 지름길로 배우지 않도록, R2 점수에서 query별 중앙값을 뺌. Expert 순위는 그대로, gate 입력만 바뀜. 그 위에 T1. 기대 #41 + 0.002 | 0.8200※ | **0.86111** (best) | [43](subs/43_H_r2r_centered.md) |
+| 43b | `H1_test_route_ltr.csv` | #43에서 T1을 뺀 stack만 (ablation). 기대 #41b + 0.002 | 0.8200※ | **0.85295** | [43](subs/43_H_r2r_centered.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
@@ -64,7 +66,7 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 ※ V1(정답에 train review 없음)과 V2\*(정답에 리뷰 3–4번이 있음, 쿼리 쪽 리뷰 feature는 0–2번만)의 2-fold R@10 평균(0.7225 / 0.7960). 같은 기준에서 #31 stack은 0.7193이다. 노트 35 참조.
 § B3all은 val 상품을 학습에 썼으므로 validation이 불가능하다. Hyperparameter는 B3로 검증한 값을 그대로 쓴다.
 
-제출 없는 실험: [32a](subs/32a_M6_item_view.md) M6(상품 텍스트를 더 보는 bert-large; val gate는 통과했지만 test 채점 중 AWS 예산 소진), [33](subs/33_Q1_qwen_reranker.md)의 zero-shot Qwen3-Reranker / Qwen3-Embedding pilot(둘 다 stack 이득 없음; 같은 노트의 fine-tune한 Q1은 #38부터 쓰임).
+제출 없는 실험: [32a](subs/32a_M6_item_view.md) M6(상품 텍스트를 더 보는 bert-large; val gate는 통과했지만 test 채점 중 AWS 예산 소진), [33](subs/33_Q1_qwen_reranker.md)의 zero-shot Qwen3-Reranker / Qwen3-Embedding pilot(둘 다 stack 이득 없음; 같은 노트의 fine-tune한 Q1은 #38부터 쓰임), [42](subs/42_Q1R_review_docs.md) Q1R(fine-tune한 Q1이 train 리뷰를 문서로 읽음; val 0.8197로 실행 전 기준 0.8217 미달, test 채점 안 함).
 
 ## Figures
 

@@ -1,0 +1,23 @@
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 6717.99it/s]
+[Q1R_r2q] /Users/chanlee/data304-final-project/checkpoints/Q1_ce/final on mps (2s)
+  [check] 16/32 pairs (2s, 7 pairs/s)
+[Q1R_r2q] weight check: 32 stored Q1 val pairs, max |difference| 0.0211
+[Q1R_r2q] V1: 2,000 queries, 20,000 pairs (13s)
+  [V1] 16/20,000 pairs (2s, 9 pairs/s)
+  [V1] 3,216/20,000 pairs (359s, 9 pairs/s)
+  [V1] 6,416/20,000 pairs (718s, 9 pairs/s)
+  [V1] 9,616/20,000 pairs (1068s, 9 pairs/s)
+  [V1] 12,816/20,000 pairs (1380s, 9 pairs/s)
+  [V1] 16,016/20,000 pairs (1658s, 10 pairs/s)
+  [V1] 19,216/20,000 pairs (1895s, 10 pairs/s)
+[Q1R_r2q] V1: done {'pairs': 20000, 'sec': 1938.6, 'pairs_per_sec': 10.3}
+[Q1R_r2q] V2s: 2,000 queries, 20,000 pairs (1956s)
+  [V2s] 16/20,000 pairs (2s, 9 pairs/s)
+  [V2s] 3,216/20,000 pairs (362s, 9 pairs/s)
+  [V2s] 6,416/20,000 pairs (699s, 9 pairs/s)
+  [V2s] 9,616/20,000 pairs (984s, 10 pairs/s)
+  [V2s] 12,816/20,000 pairs (1231s, 10 pairs/s)
+  [V2s] 16,016/20,000 pairs (1445s, 11 pairs/s)
+  [V2s] 19,216/20,000 pairs (1611s, 12 pairs/s)
+[Q1R_r2q] V2s: done {'pairs': 20000, 'sec': 1639.2, 'pairs_per_sec': 12.2}
+[Q1R_r2q] done in 3596s

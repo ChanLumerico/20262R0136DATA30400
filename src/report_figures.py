@@ -554,7 +554,8 @@ def fig_kaggle_progress():
              ("R3_test_route_ltr_csls_sinkhorn", "+ R2 (review vs.\nreview CE)"),
              ("R4_test_route_ltr_csls_sinkhorn", "+ Q1 (Qwen3\nreranker)"), ("D1_test_route_ltr_csls_sinkhorn", "+ candidates\n100 \u2192 200"),
              ("U1_test_route_ltr_csls_sinkhorn", "+ 30 dense\ncandidates"),
-             ("G1_test_route_ltr_csls_sinkhorn", "+ regime gate\n(two stacks)")]
+             ("G1_test_route_ltr_csls_sinkhorn", "+ regime gate\n(two stacks)"),
+             ("H1_test_route_ltr_csls_sinkhorn", "+ R2 centered\n(gate input)")]
     pts = []
     for exp, label in steps:
         if (RESULTS_DIR / f"{exp}.json").exists():
@@ -563,10 +564,11 @@ def fig_kaggle_progress():
                 pts.append((label, k))
     if len(pts) < 2:
         return
-    fig, ax = plt.subplots(figsize=(12.4, 3.4))
+    fig, ax = plt.subplots(figsize=(13.4, 3.4))
     x = np.arange(len(pts))
     ys = np.array([k for _, k in pts]) * 100
-    colors = [GRAY] + [BLUE] * 3 + [AQUA] + [ORANGE] + [AQUA] + [ORANGE] * 6
+    # baseline, first-stage retrieval, T1, then every later step is a re-ranking (stack) change
+    colors = [GRAY] + [BLUE] * 3 + [AQUA] + [ORANGE] + [AQUA] + [ORANGE] * max(0, len(pts) - 7)
     ax.bar(x, ys, width=0.62, color=colors[:len(pts)], edgecolor="white", linewidth=1)
     for i, y in enumerate(ys):
         ax.text(i, y + 0.8, f"{y / 100:.3f}", ha="center", va="bottom", fontsize=7.5, color=TEXT)

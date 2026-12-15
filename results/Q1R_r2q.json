@@ -1,0 +1,50 @@
+{
+ "exp_id": "Q1R_r2q",
+ "time_utc": "2026-12-15T11:33:32+00:00",
+ "git": {
+  "commit": null,
+  "dirty": null
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "ckpt": "checkpoints/Q1_ce/final",
+  "max_len": 768,
+  "query_budget": 384,
+  "doc_budget": 305,
+  "source": "G1",
+  "r2r_mask": "R2u230_r2r",
+  "k": 10,
+  "score_batch_size": 16,
+  "limit": null
+ },
+ "metrics": {
+  "scenarios": {
+   "V1": {
+    "pairs": 20000,
+    "sec": 1938.6,
+    "pairs_per_sec": 10.3,
+    "queries": 2000
+   },
+   "V2s": {
+    "pairs": 20000,
+    "sec": 1639.2,
+    "pairs_per_sec": 12.2,
+    "queries": 2000
+   }
+  },
+  "weight_check_max_abs_diff": 0.0211
+ },
+ "env": {
+  "device": "mps",
+  "amp": false,
+  "torch": "2.15.0",
+  "python": "3.12.12",
+  "gpu": null
+ },
+ "runtime_sec": 3595.8
+}
