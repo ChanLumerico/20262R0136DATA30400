@@ -134,14 +134,21 @@ def feature_names(groups) -> list:
     return names
 
 
-def load_ces(ces: list, split: str, qids: list):
-    """Candidate lists (those of the deepest cross-encoder file) and every cross-encoder's logits, aligned by query.
-    A shallower file must hold the same items in its first ranks; its deeper ranks are NaN (note 39)."""
+def load_ces(ces: list, split: str, qids: list, lists: str = None):
+    """Candidate lists (those of the deepest cross-encoder file, or of results/cands/<lists>.npz when given) and every
+    cross-encoder's logits, aligned by query. A shallower file must hold the same items in its first ranks; its deeper
+    ranks are NaN (note 39)."""
     ds = [np.load(RESULTS_DIR / "cands" / f"{c}_{split}.npz") for c in ces]
     rows = [np.array([pos[q] for q in qids]) for pos in ({q: i for i, q in enumerate(d["query_ids"].tolist())} for d in ds)]
     depths = [d["item_idx"].shape[1] for d in ds]
-    k0 = int(np.argmax(depths))
-    I = ds[k0]["item_idx"][rows[k0]].astype(np.int64)
+    if lists is None:
+        k0 = int(np.argmax(depths))
+        I = ds[k0]["item_idx"][rows[k0]].astype(np.int64)
+    else:
+        dl = np.load(RESULTS_DIR / "cands" / f"{lists}.npz")
+        pos = {q: i for i, q in enumerate(dl["query_ids"].tolist())}
+        I = dl["item_idx"][np.array([pos[q] for q in qids])].astype(np.int64)
+        depths = depths + [I.shape[1]]
     C = []
     for c, d, r, k in zip(ces, ds, rows, depths):
         assert (d["item_idx"][r].astype(np.int64) == I[:, :k]).all(), f"{c}: lists differ from the first {k} ranks"
@@ -364,7 +371,10 @@ def main():
     ap.add_argument("--features", default="route,time,rating", help="feature groups: route,time,rating[,dr][,tmin][,r2r][,q1r]")
     ap.add_argument("--regime", action="store_true", help="experiment G (note 41): latent-regime stack with a query-level gate")
     ap.add_argument("--r2r-center", action="store_true", help="experiment H (note 43): r2r minus the query's median R2 logit")
+    ap.add_argument("--lists", default=None, help="VAL,TEST candidate lists results/cands/<id>.npz deeper than every "
+                    "cross-encoder (note 44: the 230-item lists without Q1); default: the deepest cross-encoder's lists")
     args = ap.parse_args()
+    lists = args.lists.split(",") if args.lists else (None, None)
     t0 = time.time()
     ces, groups = args.ce.split(","), set(args.features.split(","))
     catalog, train, test, _ = load_all()
@@ -374,7 +384,7 @@ def main():
     val_q = [train[p] for p in val_pos]
     assert [q["query_id"] for q in val_q] == ws.val_qids
     N = ws.corpus.n_docs
-    vI, vC, mixed = load_ces(ces, "val", ws.val_qids)
+    vI, vC, mixed = load_ces(ces, "val", ws.val_qids, lists[0])
     vCB = ce_block(vC, mixed)
     vg = ws.val_gold
     vr = gold_ranks(vI, vg)
@@ -471,14 +481,14 @@ def main():
               "q1r": args.q1r if "q1r" in groups else None, "dense": DENSE, "alpha": ALPHA, "route_knots": ROUTE_KNOTS, "gap_edges_years": GAP_EDGES,
               "l2": L2, "features": names, "val_candidates": "C1 top-100 (cross-encoder lists)",
               "scenarios": "V1 + V2* (equal weight)", "folds": "src.stack.cross_fit halves (seed 42)",
-              "regime": bool(args.regime), "r2r_center": bool(args.r2r_center)}
+              "regime": bool(args.regime), "r2r_center": bool(args.r2r_center), "lists": args.lists}
     if args.val_only:
         save_result(f"{args.tag}_val", config, {"val": table, "weights": weights}, runtime_sec=round(time.time() - t0, 1))
         return
 
     # ---------------- test: all 20k train items carry their 5 reviews; the #31 lists (C2 top-100)
     qids = ws.test_qids
-    tI, tC, mixed_t = load_ces(ces, "test", qids)
+    tI, tC, mixed_t = load_ces(ces, "test", qids, lists[1])
     assert mixed_t == mixed, "val and test cross-encoder depths differ"
     dt_idx, dt_z = load_dense(DENSE, "test", qids, False)
     fz = Fuser(ws, item_review_docs(ws, lambda p: all5))
@@ -526,16 +536,20 @@ def main():
         g = np.abs(qt - item_t[top1])[is_tr]
         diag[m] = {"submission": str(path.relative_to(ROOT)), "top1_train_item_share": round(float(is_tr.mean()), 4),
                    "top1_train_time_gap_le_1y": round(float(np.mean(g <= 1.0)), 4)}
-    ref = (SUBMISSION_DIR / "M5_test_C2_ce_ltr_csls_sinkhorn.csv").read_text().splitlines()[1:]
-    item_of = {c["item_id"]: k for k, c in enumerate(catalog)}
-    qpos = {q: i for i, q in enumerate(qids)}
-    ref10 = np.zeros((len(qids), TOP_K), np.int64)
-    for line in ref:
-        f = line.split(",")
-        ref10[qpos[f[0]]] = [item_of[x] for x in f[1:]]
-    new = rerank(tI, scores["ltr_csls_sinkhorn"])
-    diag["vs_31"] = {"top1_same": round(float(np.mean(new[:, 0] == ref10[:, 0])), 4),
-                     "top10_overlap": round(float(np.mean([len(set(a[:TOP_K]) & set(b)) for a, b in zip(new, ref10)]) / TOP_K), 4)}
+    # overlap with the #31 submission (diagnostic only): the tracked file, also when run.sh redirects SUBMISSION_DIR
+    ref31 = "M5_test_C2_ce_ltr_csls_sinkhorn.csv"
+    ref_path = next((p for p in (SUBMISSION_DIR / ref31, ROOT / "submissions" / ref31) if p.exists()), None)
+    diag["vs_31"] = {}
+    if ref_path is not None:
+        item_of = {c["item_id"]: k for k, c in enumerate(catalog)}
+        qpos = {q: i for i, q in enumerate(qids)}
+        ref10 = np.zeros((len(qids), TOP_K), np.int64)
+        for line in ref_path.read_text().splitlines()[1:]:
+            f = line.split(",")
+            ref10[qpos[f[0]]] = [item_of[x] for x in f[1:]]
+        new = rerank(tI, scores["ltr_csls_sinkhorn"])
+        diag["vs_31"] = {"top1_same": round(float(np.mean(new[:, 0] == ref10[:, 0])), 4),
+                         "top10_overlap": round(float(np.mean([len(set(a[:TOP_K]) & set(b)) for a, b in zip(new, ref10)]) / TOP_K), 4)}
     if rg_all is not None:
         diag["gate"] = {"mean_p_train_regime": round(float(p_test.mean()), 4), "share_p_gt_0.5": round(float(np.mean(p_test > 0.5)), 4)}
     print(f"[{args.tag}] test diagnostics: {json.dumps(diag)}", flush=True)

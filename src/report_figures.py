@@ -517,28 +517,33 @@ def fig_framework():
         box(16, y + o, 29, 9.5, "route", title, lines, note)
         arrow((12, 52.5 + o), (16, y + o + 4.75))
         arrow((45, y + o + 4.75), (50, 52.5 + o))
-    box(50, 45.5 + o, 22, 14, "route", "z-score fusion", ["$z_d + 0.2\\,z_b + 0.3\\,\\max(0, z_r - 4)$", "top-100 per query"])
+    box(50, 45.5 + o, 22, 14, "route", "z-score fusion", ["$z_d + 0.2\\,z_b + 0.3\\,\\max(0, z_r - 4)$", "top-200 per query"])
     arrow((72, 52.5 + o), (76, 52.5 + o))
-    box(76, 45.5 + o, 23.5, 14, "t1", "T1 re-ranking", ["CSLS, then capacity Sinkhorn", "pool: all 19,858 test queries", "keep the top-100"])
-    # top-K list -> the two feature blocks; first-stage score s -> stack (dashed)
+    box(76, 45.5 + o, 23.5, 14, "t1", "T1 re-ranking", ["CSLS, then capacity Sinkhorn", "pool: all 19,858 test queries", "re-orders the top-100"])
+    # candidate lists -> the two feature blocks; first-stage score s -> stack (dashed)
     path([(87.75, 45.5 + o), (87.75, 46), (16, 46), (16, 38)])
-    ax.text(73, 46.6, "top-100 candidates of every query", fontsize=6.6, color=TEXT2, ha="center", va="bottom")
-    path([(57, 45.5 + o), (57, 29)], ls="--")
-    ax.text(57.8, 40.5, "first-stage score s", fontsize=6.6, color=TEXT2, ha="left", va="center")
-    box(1, 22, 30, 16, "rerank", "Three cross-encoders",
-        ["bert-base (M4): $c_1$,  bert-large (M5): $c_2$", "Qwen3-Reranker-0.6B (Q1): $c_3$", "loss: 1 gold vs. 7 hard negatives"],
-        "trained: 18k train queries")
+    ax.text(53, 45.3, "230 candidates per query (T1 top-100, fused ranks 101-200, 30 dense)", fontsize=6.6, color=TEXT2,
+            ha="left", va="top")
+    path([(51.5, 45.5 + o), (51.5, 38)], ls="--")
+    ax.text(52.3, 40.5, "first-stage score s", fontsize=6.6, color=TEXT2, ha="left", va="center")
+    box(1, 22, 30, 16, "rerank", "Two cross-encoders $c_k$",
+        ["M4 (bert-base), M5 (bert-large)", "score the top-100 of the 230",
+         "loss: 1 gold vs. 7 hard negatives"], "trained: 18k train queries")
     box(1, 4, 30, 16, "rerank", "Train-review features $r$",
-        ["R2: cross-encoder, query reviews vs. the", "candidate's train reviews", "review-time gaps, rating gap, route hinges"],
-        "R2 trained: 18k train items")
-    arrow((31, 30), (36, 24.5))
-    arrow((31, 12), (36, 17.5))
-    box(36, 13, 26, 16, "rerank", "Learning-to-rank stack", ["$w_s\\,s + \\Sigma_k\\, w_k c_k + w_r^\\top r$", "conditional logit (listwise softmax)"],
-        "fitted: 2k val queries, 2 scenarios")
-    arrow((62, 21), (66, 21))
-    box(66, 13, 19, 16, "t1", "T1 again", ["CSLS, then", "capacity Sinkhorn", "on the stacked score"], "no test labels")
-    arrow((85, 21), (88.5, 21))
-    box(88.5, 15, 11, 12, "io", "Output", ["top-10", "item ids"])
+        ["R2 cross-encoder: query reviews vs. the", "train reviews (centered per query)",
+         "dense review route, time and rating gaps"], "R2 trained: 18k train items")
+    arrow((31, 30), (34.5, 27))
+    arrow((31, 12), (34.5, 15))
+    box(34.5, 4, 34, 34, "rerank", "Regime-gated LTR stack",
+        ["expert A: items with train reviews (fit on V2*)", "expert B: items without them (fit on V1)",
+         "each: conditional logit on $s, c_k, r$", "",
+         "gate $\\pi(q)$ = P(gold has train reviews | q)", "logistic regression, 5 query-level inputs", "",
+         "$\\log \\pi + \\log P_A(d|q)$  or  $\\log(1-\\pi) + \\log P_B(d|q)$"],
+        "fitted: 2k val queries x 2 scenarios")
+    arrow((68.5, 21), (71.5, 21))
+    box(71.5, 13, 15.5, 16, "t1", "T1 again", ["CSLS, then", "capacity Sinkhorn", "on $\\log P(d|q)$"], "no test labels")
+    arrow((87, 21), (89.5, 21))
+    box(89.5, 15, 10, 12, "io", "Output", ["top-10", "item ids"])
     ax.text(1, 1.2, "Blue: per-query retrieval and fusion.  Green: transductive step (one item is the gold of at most one query).  "
             "Orange: learned re-ranking.", fontsize=6.6, color=TEXT2, va="center")
     fig.savefig(FIG_DIR / "framework.png")
@@ -546,16 +551,14 @@ def fig_framework():
 
 
 def fig_kaggle_progress():
-    """Kaggle public Recall@10 of the best submission after each stage of the pipeline."""
+    """Kaggle public Recall@10 of the best submission after each stage of the final pipeline."""
     steps = [("A_test_bm25_nomask", "BM25"), ("B3_ft_msmarco_listwise", "dense\nbi-encoder (B3)"), ("C1_test_B3_alpha0.2", "fusion\ndense + BM25"),
              ("C2_test_B3_a0.2_w0.3_t4", "+ train-review\nroute"), ("T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn", "+ T1"),
              ("M5_test_C2_ce_ltr", "+ cross-encoders\nLTR stack"), ("M5_test_C2_ce_ltr_csls_sinkhorn", "+ T1 again"),
              ("R1_test_route_ltr_csls_sinkhorn", "+ review route\n& review times"),
              ("R3_test_route_ltr_csls_sinkhorn", "+ R2 (review vs.\nreview CE)"),
-             ("R4_test_route_ltr_csls_sinkhorn", "+ Q1 (Qwen3\nreranker)"), ("D1_test_route_ltr_csls_sinkhorn", "+ candidates\n100 \u2192 200"),
-             ("U1_test_route_ltr_csls_sinkhorn", "+ 30 dense\ncandidates"),
-             ("G1_test_route_ltr_csls_sinkhorn", "+ regime gate\n(two stacks)"),
-             ("H1_test_route_ltr_csls_sinkhorn", "+ R2 centered\n(gate input)")]
+             # the Qwen3-Reranker submissions (#38-#43) are left out: that model is not in the final pipeline (note 44)
+             ("N2_test_route_ltr_csls_sinkhorn", "+ 230 candidates,\nregime gate")]
     pts = []
     for exp, label in steps:
         if (RESULTS_DIR / f"{exp}.json").exists():

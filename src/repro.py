@@ -5,7 +5,8 @@ references below are the tracked files of the original runs (results/, submissio
   python -m src.repro data           the 4 data files match results/data_md5.txt
   python -m src.repro split          the regenerated validation split equals the tracked one
   python -m src.repro fusion         the fusion chose the same alpha as the original run (C1_B3_alpha0.2)
-  python -m src.repro cands          the regenerated T1 test lists equal the lists the cross-encoders' logits belong to
+  python -m src.repro cands          the regenerated 230-item val and test lists equal the lists that the model scores
+                                     (M4k100_ce, M5k100_ce, R2u230_r2r) belong to
   python -m src.repro compare F.csv  the reproduced submission against the submitted one
 """
 import argparse
@@ -18,10 +19,12 @@ import numpy as np
 from src.common import DATA_DIR, RESULTS_DIR, ROOT, data_md5, set_seed
 
 REF_RESULTS = ROOT / "results"
-FINAL = "M5_test_C2_ce_ltr_csls_sinkhorn"       # submitted file (#31), Kaggle public Recall@10 in results/<FINAL>.json
+FINAL = "N2_test_route_ltr_csls_sinkhorn"       # submitted file (#44), Kaggle public Recall@10 in results/<FINAL>.json
 C1_VAL = "C1_B3_alpha0.2"
-T1_TEST = "T1_test_C2_B3_a0.2_w0.3_t4_csls_sinkhorn"
-CES = ("M4k100_ce", "M5k100_ce")
+LISTS = {"val": "C1_B3_alpha0.2_d200u30_val",   # C1 top-200 + 30 dense items (src.deepen); its top-100 is the C1 top-100
+         "test": "T1_test_C2_B3_a0.2_w0.3_t4_d200u30"}  # T1 top-100, C2 ranks 101-200, 30 dense items
+CES = ("M4k100_ce", "M5k100_ce")                # cross-encoder logits (top-100): <ce>_{val,test}.npz
+R2R = "R2u230_r2r"                              # review-to-review logits: <id>_{V1,V2s,test}.npz
 
 
 def fail(msg: str):
@@ -55,15 +58,17 @@ def check_fusion():
 
 
 def check_cands():
-    t1 = np.load(RESULTS_DIR / "cands" / f"{T1_TEST}.npz")
-    pos = {q: i for i, q in enumerate(t1["query_ids"].tolist())}
-    for name in CES:
-        ce = np.load(RESULTS_DIR / "cands" / f"{name}_test.npz")
-        K = ce["item_idx"].shape[1]
-        same = t1["item_idx"][[pos[q] for q in ce["query_ids"].tolist()], :K] == ce["item_idx"]
+    lists = {k: np.load(RESULTS_DIR / "cands" / f"{v}.npz") for k, v in LISTS.items()}
+    pos = {k: {q: i for i, q in enumerate(d["query_ids"].tolist())} for k, d in lists.items()}
+    scored = [(f"{c}_{split}", split) for c in CES for split in ("val", "test")] + \
+             [(f"{R2R}_{scen}", "test" if scen == "test" else "val") for scen in ("V1", "V2s", "test")]
+    for name, split in scored:
+        d = np.load(RESULTS_DIR / "cands" / f"{name}.npz")
+        K = d["item_idx"].shape[1]
+        same = lists[split]["item_idx"][[pos[split][q] for q in d["query_ids"].tolist()], :K] == d["item_idx"]
         if not same.all():
-            fail(f"T1 test lists differ from the lists of the {name} logits in {(~same.all(1)).sum():,} queries")
-        print(f"[repro] cands: T1 top-{K} lists of all {len(pos):,} test queries equal the lists of the {name} logits")
+            fail(f"{LISTS[split]} differs from the lists of {name} in {(~same.all(1)).sum():,} queries")
+        print(f"[repro] cands: the regenerated {split} lists (top-{K}, {len(d['query_ids']):,} queries) equal the lists of {name}")
 
 
 def compare(path: str):

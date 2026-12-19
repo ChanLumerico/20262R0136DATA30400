@@ -4,4 +4,5 @@ tqdm
 scipy
 scikit-learn
 torch
-transformers
+transformers>=4.51
+matplotlib

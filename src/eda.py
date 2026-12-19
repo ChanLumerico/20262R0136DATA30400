@@ -4,7 +4,7 @@ import json
 import re
 import statistics as st
 
-from src.common import load_all, ROOT
+from src.common import load_all, ROOT, set_seed
 
 
 def pct(xs, ps=(50, 90, 99)):
@@ -13,6 +13,7 @@ def pct(xs, ps=(50, 90, 99)):
 
 
 def main():
+    set_seed(42)
     catalog, train, test, taxonomy = load_all()
     out = {}
     out["sizes"] = {"catalog": len(catalog), "train": len(train), "test": len(test), "taxonomy": len(taxonomy)}

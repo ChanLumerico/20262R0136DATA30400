@@ -1,0 +1,115 @@
+{
+ "exp_id": "N2_test_route_ltr",
+ "time_utc": "2026-12-16T15:40:11+00:00",
+ "git": {
+  "commit": "18aecc72f8f7a1831ee97be8e63f9a788d28251d",
+  "dirty": true
+ },
+ "data_md5": {
+  "catalog.json": "584dfd731c62db1623e876ecbd60dad7",
+  "train_gold.json": "59ce603f46f69ea5e919576187c8d634",
+  "test_queries.json": "f5510bee82a036f3cf827cd5316406d8",
+  "category_taxonomy.txt": "fd664b6e6ab686055805964acf5c6cb5"
+ },
+ "config": {
+  "cross_encoders": [
+   "M4k100_ce",
+   "M5k100_ce"
+  ],
+  "feature_groups": [
+   "dr",
+   "r2r",
+   "rating",
+   "route",
+   "time",
+   "tmin"
+  ],
+  "r2r": "R2u230_r2r",
+  "q1r": null,
+  "dense": "B3_ft_msmarco_listwise",
+  "alpha": 0.2,
+  "route_knots": [
+   2.0,
+   3.0,
+   4.0,
+   5.0
+  ],
+  "gap_edges_years": [
+   0.5,
+   1.0,
+   2.0,
+   4.0
+  ],
+  "l2": 0.0001,
+  "features": [
+   "s_C1",
+   "ce:M4k100_ce",
+   "ce:M5k100_ce",
+   "ce_short",
+   "has",
+   "route_hinge_2",
+   "route_hinge_3",
+   "route_hinge_4",
+   "route_hinge_5",
+   "gap_0.5_1",
+   "gap_1_2",
+   "gap_2_4",
+   "gap_4_inf",
+   "rating_gap",
+   "dr_hinge_3",
+   "dr_hinge_4",
+   "dr_hinge_5",
+   "tmin_0.1_0.25",
+   "tmin_0.25_0.5",
+   "tmin_0.5_1",
+   "tmin_1_inf",
+   "r2r",
+   "r2r_gap"
+  ],
+  "val_candidates": "C1 top-100 (cross-encoder lists)",
+  "scenarios": "V1 + V2* (equal weight)",
+  "folds": "src.stack.cross_fit halves (seed 42)",
+  "regime": true,
+  "r2r_center": true,
+  "lists": "C1_B3_alpha0.2_d200u30_val,T1_test_C2_B3_a0.2_w0.3_t4_d200u30",
+  "test_candidates": "M4k100_ce_test lists (#31, C2 top-100)",
+  "beta": 1.0524,
+  "beta_csls": 0.5505,
+  "method": "ltr",
+  "source": "N2"
+ },
+ "metrics": {
+  "val_route_stack": {
+   "gate_accuracy_heldout": [
+    0.726,
+    0.716,
+    0.72,
+    0.713
+   ],
+   "V1": {
+    "recall@1": 0.371,
+    "recall@10": 0.723,
+    "recall@30": 0.854,
+    "mrr@10": 0.4802,
+    "n": 2000
+   },
+   "V2s": {
+    "recall@1": 0.5235,
+    "recall@10": 0.8235,
+    "recall@30": 0.896,
+    "mrr@10": 0.6218,
+    "n": 2000
+   },
+   "mean_recall@10": 0.7732
+  },
+  "kaggle_public_recall@10": null
+ },
+ "submission": "submissions/N2_test_route_ltr.csv",
+ "diagnostics": {
+  "submission": "submissions/N2_test_route_ltr.csv",
+  "top1_train_item_share": 0.609,
+  "top1_train_time_gap_le_1y": 0.8121,
+  "top1_same": 0.6485,
+  "top10_overlap": 0.706
+ }
+}

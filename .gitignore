@@ -8,3 +8,13 @@ __pycache__/
 .DS_Store
 
 .claude/
+# the course report itself is submitted on the LMS, not in git
+report/main.tex
+report/main.pdf
+# LaTeX build files of the report
+report/*.aux
+report/*.log
+report/*.fls
+report/*.fdb_latexmk
+report/*.out
+report/*.synctex.gz

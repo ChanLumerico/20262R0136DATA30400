@@ -47,16 +47,19 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | 36 | `R1_test_route_ltr.csv` | #35에서 T1을 뺀 stack만 (ablation). 기대 약 0.810 | 0.7592※ | **0.80209** | [35](subs/35_R1_route_stack.md) |
 | 37 | `R3_test_route_ltr_csls_sinkhorn.csv` | #35에 리뷰끼리 비교하는 cross-encoder(R2, msmarco-bert-base를 같은 상품 리뷰 쌍으로 학습)의 점수 두 개를 stack feature로 더함, 그 위에 T1. 기대 약 0.816 | 0.7648※ | **0.81589** | [37](subs/37_R3_r2r_feature.md) |
 | 37b | `R3_test_route_ltr.csv` | #37에서 T1을 뺀 stack만 (ablation) | 0.7648※ | **0.80330** | [37](subs/37_R3_r2r_feature.md) |
-| 38 | `R4_test_route_ltr_csls_sinkhorn.csv` | #37의 stack에 fine-tune한 Qwen3-Reranker-0.6B(Q1)를 네 번째 cross-encoder로 더함(test top-100 전부 채점), 그 위에 T1. 기대 약 0.842 | 0.7983※ | **0.84248** | [38](subs/38_R4_qwen_route_stack.md) |
-| 38b | `R4_test_route_ltr.csv` | #38에서 T1을 뺀 stack만 (ablation). 기대 약 0.831 | 0.7983※ | **0.83492** | [38](subs/38_R4_qwen_route_stack.md) |
-| 39 | `D1_test_route_ltr_csls_sinkhorn.csv` | #38의 후보 목록을 100개에서 200개로 늘림(101–200위는 Q1과 R2만 채점, M4·M5 점수 없음을 feature로 표시), 그 위에 T1. 실행 전에 정한 val 기준(+0.005)을 넘어 채택. 기대 #38 + 0.0045 | 0.8043※ | **0.85003** | [39](subs/39_D_depth200.md) |
-| 39b | `D1_test_route_ltr.csv` | #39에서 T1을 뺀 stack만 (ablation). 기대 #38b + 0.0045 | 0.8043※ | **0.84187** | [39](subs/39_D_depth200.md) |
-| 40 | `U1_test_route_ltr_csls_sinkhorn.csv` | #39의 200개 목록에 1단계에서 빠진 dense(B3) top-100 후보 30개를 더함(Q1, R2로 채점), 그 위에 T1. 실행 전에 정한 val 기준(D 대비 +0.005)을 넘어 채택. 기대 약 0.858 | 0.8120※ | **0.85406** | [40](subs/40_U_dense_union.md) |
-| 40b | `U1_test_route_ltr.csv` | #40에서 T1을 뺀 stack만 (ablation). 기대 약 0.850 | 0.8120※ | **0.84399** | [40](subs/40_U_dense_union.md) |
-| 41 | `G1_test_route_ltr_csls_sinkhorn.csv` | #40의 하나의 stack을 둘로 나눔: 정답이 train 상품일 때(리뷰 있는 후보만)와 아닐 때(리뷰 없는 후보만)의 stack을, query마다 "정답이 train 상품일 확률"을 추정하는 gate로 섞음. 그 위에 T1. 기대 #40 + 0.006 | 0.8187※ | **0.86050** | [41](subs/41_G_regime_gate.md) |
-| 41b | `G1_test_route_ltr.csv` | #41에서 T1을 뺀 stack만 (ablation). 기대 #40b + 0.006 | 0.8187※ | **0.85114** | [41](subs/41_G_regime_gate.md) |
-| 43 | `H1_test_route_ltr_csls_sinkhorn.csv` | #41의 gate가 R2 점수의 바닥 높이(query 리뷰 수를 따라감)를 지름길로 배우지 않도록, R2 점수에서 query별 중앙값을 뺌. Expert 순위는 그대로, gate 입력만 바뀜. 그 위에 T1. 기대 #41 + 0.002 | 0.8200※ | **0.86111** (best) | [43](subs/43_H_r2r_centered.md) |
-| 43b | `H1_test_route_ltr.csv` | #43에서 T1을 뺀 stack만 (ablation). 기대 #41b + 0.002 | 0.8200※ | **0.85295** | [43](subs/43_H_r2r_centered.md) |
+| 38 | `R4_test_route_ltr_csls_sinkhorn.csv` | #37의 stack에 fine-tune한 Qwen3-Reranker-0.6B(Q1)를 네 번째 cross-encoder로 더함(test top-100 전부 채점), 그 위에 T1. 기대 약 0.842 | 0.7983※ | **0.84248** ◇ | [38](subs/38_R4_qwen_route_stack.md) |
+| 38b | `R4_test_route_ltr.csv` | #38에서 T1을 뺀 stack만 (ablation). 기대 약 0.831 | 0.7983※ | **0.83492** ◇ | [38](subs/38_R4_qwen_route_stack.md) |
+| 39 | `D1_test_route_ltr_csls_sinkhorn.csv` | #38의 후보 목록을 100개에서 200개로 늘림(101–200위는 Q1과 R2만 채점, M4·M5 점수 없음을 feature로 표시), 그 위에 T1. 실행 전에 정한 val 기준(+0.005)을 넘어 채택. 기대 #38 + 0.0045 | 0.8043※ | **0.85003** ◇ | [39](subs/39_D_depth200.md) |
+| 39b | `D1_test_route_ltr.csv` | #39에서 T1을 뺀 stack만 (ablation). 기대 #38b + 0.0045 | 0.8043※ | **0.84187** ◇ | [39](subs/39_D_depth200.md) |
+| 40 | `U1_test_route_ltr_csls_sinkhorn.csv` | #39의 200개 목록에 1단계에서 빠진 dense(B3) top-100 후보 30개를 더함(Q1, R2로 채점), 그 위에 T1. 실행 전에 정한 val 기준(D 대비 +0.005)을 넘어 채택. 기대 약 0.858 | 0.8120※ | **0.85406** ◇ | [40](subs/40_U_dense_union.md) |
+| 40b | `U1_test_route_ltr.csv` | #40에서 T1을 뺀 stack만 (ablation). 기대 약 0.850 | 0.8120※ | **0.84399** ◇ | [40](subs/40_U_dense_union.md) |
+| 41 | `G1_test_route_ltr_csls_sinkhorn.csv` | #40의 하나의 stack을 둘로 나눔: 정답이 train 상품일 때(리뷰 있는 후보만)와 아닐 때(리뷰 없는 후보만)의 stack을, query마다 "정답이 train 상품일 확률"을 추정하는 gate로 섞음. 그 위에 T1. 기대 #40 + 0.006 | 0.8187※ | **0.86050** ◇ | [41](subs/41_G_regime_gate.md) |
+| 41b | `G1_test_route_ltr.csv` | #41에서 T1을 뺀 stack만 (ablation). 기대 #40b + 0.006 | 0.8187※ | **0.85114** ◇ | [41](subs/41_G_regime_gate.md) |
+| 43 | `H1_test_route_ltr_csls_sinkhorn.csv` | #41의 gate가 R2 점수의 바닥 높이(query 리뷰 수를 따라감)를 지름길로 배우지 않도록, R2 점수에서 query별 중앙값을 뺌. Expert 순위는 그대로, gate 입력만 바뀜. 그 위에 T1. 기대 #41 + 0.002 | 0.8200※ | **0.86111** ◇ | [43](subs/43_H_r2r_centered.md) |
+| 43b | `H1_test_route_ltr.csv` | #43에서 T1을 뺀 stack만 (ablation). 기대 #41b + 0.002 | 0.8200※ | **0.85295** ◇ | [43](subs/43_H_r2r_centered.md) |
+| 44 | `N2_test_route_ltr_csls_sinkhorn.csv` | **최종 제출** (`2022320102_final.csv`와 같은 파일). 규칙 검토 결과 Qwen3-Reranker(Q1)는 학습 데이터 목록이 "etc."로 끝나 확인할 수 없으므로 뺌. #43에서 Q1만 빼고 같은 230개 후보, regime gate, R2 centering, T1. 기대 0.824 | 0.7732※ | **0.83180** | [44](subs/44_N_no_qwen.md) |
+| 44b | `N2_test_route_ltr.csv` | #44에서 T1을 뺀 stack만 (ablation). 기대 0.815 | 0.7732※ | 미제출 | [44](subs/44_N_no_qwen.md) |
+| 44c | `N2s_test_route_ltr_csls_sinkhorn.csv` | #44에서 regime gate를 빼고 단일 stack + T1 (gate ablation). 기대 #44 ± 0.003 | 0.7732※ | 미제출 | [44](subs/44_N_no_qwen.md) |
 
 \* Masked validation. "test 상품은 train과 겹치지 않는다"는 가정 위의 수치인데, Kaggle 결과로 이 가정이 기각됐다. 따라서 유효한 proxy가 아니다.
 † 두 validation scenario(정답 상품에 train review가 없음 / 있음)의 평균. validation으로는 test 상황을 정확히 재현할 수 없다. 노트 04 참조.
@@ -64,6 +67,7 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 ¶ C1 val(2,000 query)에서의 변화량. Test 규모(19,858 query)의 효과는 val로 잴 수 없어서 BM25 testbed(train query 20,000개)로 쟀다. 노트 21 참조.
 ♯ Stack 가중치를 val의 한쪽 절반으로 학습하고 다른 절반에서 잰 값(2-fold). 1단계는 C1이다(review route는 val에서 검증할 수 없음). "/" 뒤의 값(0.696, 0.707, 0.7145, 0.7165)은 val pool 2,000에서 T1까지 적용한 값. 노트 24, 26, 29, 31 참조.
 ※ V1(정답에 train review 없음)과 V2\*(정답에 리뷰 3–4번이 있음, 쿼리 쪽 리뷰 feature는 0–2번만)의 2-fold R@10 평균(0.7225 / 0.7960). 같은 기준에서 #31 stack은 0.7193이다. 노트 35 참조.
+◇ Qwen3-Reranker-0.6B(Q1)를 쓴 제출. 이 모델은 학습 데이터 목록이 "etc."로 끝나 과제 규칙(Amazon 상품 데이터로 fine-tuning되지 않았음을 문서로 확인)을 충족한다고 확인할 수 없어서, 최종 제출 후보에서 뺐다. 노트 44 참조.
 § B3all은 val 상품을 학습에 썼으므로 validation이 불가능하다. Hyperparameter는 B3로 검증한 값을 그대로 쓴다.
 
 제출 없는 실험: [32a](subs/32a_M6_item_view.md) M6(상품 텍스트를 더 보는 bert-large; val gate는 통과했지만 test 채점 중 AWS 예산 소진), [33](subs/33_Q1_qwen_reranker.md)의 zero-shot Qwen3-Reranker / Qwen3-Embedding pilot(둘 다 stack 이득 없음; 같은 노트의 fine-tune한 Q1은 #38부터 쓰임), [42](subs/42_Q1R_review_docs.md) Q1R(fine-tune한 Q1이 train 리뷰를 문서로 읽음; val 0.8197로 실행 전 기준 0.8217 미달, test 채점 안 함).
@@ -84,8 +88,8 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
 | ![](figures/c3_fusion.png) | C3: lexical review 경로(C2 grid), lexical + dense review route, dense review route로 대체한 경우의 V1(비용) 대 V2\*(이득) |
 | ![](figures/m3_reranker.png) | M2/M3: val에서 1단계, cross-encoder 단독, LTR stack의 recall과, 1단계 정답 순위별로 re-ranking 후 top-10에 든 비율 |
 | ![](figures/m4_training.png) | M4: cross-encoder의 epoch별 train loss와 val R@10(단독, 2-fold stack). 속이 빈 점은 M2(1-epoch schedule). Epoch는 실행 전에 고정한 규칙으로 선택 |
-| ![](figures/framework.png) | 최종 pipeline의 framework: 1단계 후보 생성(B3 dense, BM25, train-review route의 z-score fusion) → T1 → cross-encoder 3개(bert-base M4, bert-large M5, Qwen3-Reranker Q1)와 train-review feature(R2 리뷰끼리 cross-encoder, 리뷰 시각·평점 차이) → learning-to-rank stack → T1. 각 학습 요소에 쓴 데이터 표시 |
-| ![](figures/kaggle_progress.png) | 단계별 best 제출의 Kaggle public Recall@10과 직전 단계 대비 이득 (pipeline 순서) |
+| ![](figures/framework.png) | 최종 pipeline(#44)의 framework: 1단계 후보 생성(B3 dense, BM25, train-review route의 z-score fusion) → T1 → 230개 후보 → cross-encoder 2개(bert-base M4, bert-large M5, top-100)와 train-review feature(query별 중앙값을 뺀 R2, dense review route, 리뷰 시각·평점 차이) → regime gate로 섞는 두 expert의 learning-to-rank stack → T1. 각 학습 요소에 쓴 데이터 표시 |
+| ![](figures/kaggle_progress.png) | 최종 pipeline의 단계별 best 제출의 Kaggle public Recall@10과 직전 단계 대비 이득 (pipeline 순서). Q1을 쓴 제출(#38–#43)은 뺐다 |
 
 ## 현재까지의 결론
 
@@ -127,4 +131,7 @@ Local validation: train query 2,000개를 상품 단위로 떼어 냈고, catego
     - Test 채점(6시간) 전에 val gate를 실행 전에 정해 두었다(stack +0.005 이상). 결과는 +0.013으로 통과했다. Query 단위로 65개를 새로 맞히고 39개를 놓쳤다(sign test p ≈ 0.01).
     - Base와 large cross-encoder는 서로 보완한다. Large만 쓴 stack(0.7145)보다 둘을 함께 쓴 stack(0.719)이 높다.
     - Val pool에서는 T1이 처음으로 −0.0035였지만, test에서는 T1의 몫이 +0.0096으로 그대로 남았다. T1의 val 수치는 test 효과를 부호까지 틀리게 예측할 수 있다(결론 16과 같은 방향).
-    - 최종 제출은 #31이다. `bash scripts/run.sh`가 이 파일을 byte 단위로 같게 다시 만든다.
+    - 이 시점의 최종 제출은 #31이었다.
+19. **Train-review feature, R2, 230개 후보와 regime gate로 0.786 → 0.816(#37), 최종 #44(N2).** 자세한 내용은 노트 35–44.
+    - Qwen3-Reranker-0.6B(Q1)를 더한 stack은 Kaggle 0.86111(#43)까지 올랐다. 그러나 TA 답변(학습 데이터가 문서로 확인되지 않으면 쓰지 않는다)에 비추어 보면, 이 모델은 SFT 데이터 목록이 "etc."로 끝나고 합성 데이터의 출처도 공개되지 않았다. 그래서 최종 제출에서 뺐다(노트 44).
+    - 최종 제출은 #44다(`2022320102_final.csv`). `bash scripts/run.sh`가 이 파일을 byte 단위로 같게 다시 만든다(2026-12-17, clone과 같은 tree에서 확인).
